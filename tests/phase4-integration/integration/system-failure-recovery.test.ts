@@ -31,8 +31,8 @@ describe('System Failure Recovery Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let testSessions: any[] = [];
-  let activeWorkerIds: string[] = [];
+  const testSessions: any[] = [];
+  const activeWorkerIds: string[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('failure-recovery-test@example.com');

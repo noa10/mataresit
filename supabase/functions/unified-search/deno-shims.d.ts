@@ -6,7 +6,6 @@
 //    type declarations. If you need proper types, install the real package
 //    locally and update this file accordingly.
 declare module 'https://esm.sh/@google/generative-ai@0.1.3' {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export class GoogleGenerativeAI {
     constructor(apiKey: string);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

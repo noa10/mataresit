@@ -72,7 +72,7 @@ Mataresit — AI-powered receipt processing & expense management. React 18 + Typ
 ### Systemic (Known & Accepted)
 - TypeScript strict mode is disabled codebase-wide — `as any`, `catch (error: any)`, non-null `!` assertions are common. Don't "fix" these unless asked.
 - `no-console` ESLint rule is missing — 60+ `console.log/error` calls in production services. Acceptable here.
-- `@typescript-eslint/no-explicit-any` is not enforced — 30+ `as any` casts exist, mostly in tests.
+- `@typescript-eslint/no-explicit-any` is enforced. `eslint-suppressions.json` tracks legacy errors per file and rule. After fixing violations, run `npm run lint -- --prune-suppressions` and commit the reductions. Do not regenerate or increase the baseline.
 
 ### Deprecated — Do Not Use
 - `semanticSearch()` in `src/lib/ai-search.ts` → Use `unified-search` Edge Function.

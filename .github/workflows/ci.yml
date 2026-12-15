@@ -4,6 +4,10 @@ on:
   push:
     branches: [ main, develop, feature/* ]
     paths:
+      - '**/*.ts'
+      - '**/*.tsx'
+      - 'eslint.config.js'
+      - 'eslint-suppressions.json'
       - 'src/**'
       - 'public/**'
       - 'package*.json'
@@ -13,6 +17,10 @@ on:
   pull_request:
     branches: [ main, develop ]
     paths:
+      - '**/*.ts'
+      - '**/*.tsx'
+      - 'eslint.config.js'
+      - 'eslint-suppressions.json'
       - 'src/**'
       - 'public/**'
       - 'package*.json'
@@ -127,6 +135,28 @@ jobs:
       - name: Install dependencies (if cache miss)
         if: needs.setup.outputs.cache-hit != 'true'
         run: npm ci
+
+      - name: Reject increases in legacy lint counts
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=eslint-suppressions.json
+          if git cat-file -e "$BASE_SHA:$baseline"; then
+            git show "$BASE_SHA:$baseline" > "$RUNNER_TEMP/base-lint.json"
+            node <<'NODE'
+          const previous = require(process.env.RUNNER_TEMP + '/base-lint.json');
+          const current = require('./eslint-suppressions.json');
+          for (const [file, rules] of Object.entries(current)) {
+            for (const [rule, { count }] of Object.entries(rules)) {
+              if (count > (previous[file]?.[rule]?.count ?? 0)) {
+                console.error(`Increased lint allowance for ${file} (${rule})`);
+                process.exitCode = 1;
+              }
+            }
+          }
+          NODE
+          fi
 
       - name: Run ESLint
         id: eslint

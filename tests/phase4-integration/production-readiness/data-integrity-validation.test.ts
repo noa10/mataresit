@@ -16,7 +16,7 @@ describe('Data Integrity Validation Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let testSessions: any[] = [];
+  const testSessions: any[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('data-integrity-test@example.com');
@@ -409,7 +409,7 @@ describe('Data Integrity Validation Tests', () => {
       );
 
       // Check for data corruption
-      const corruptionChecks = await this.performCorruptionChecks(testState, testReceipts);
+      const corruptionChecks = await performCorruptionChecks(testState, testReceipts);
 
       // Validate corruption detection
       expect(corruptionChecks.totalChecks).toBeGreaterThan(0);
@@ -456,7 +456,7 @@ describe('Data Integrity Validation Tests', () => {
       );
 
       // Perform cross-table consistency checks
-      const consistencyChecks = await this.performConsistencyChecks(testState, testReceipts);
+      const consistencyChecks = await performConsistencyChecks(testState, testReceipts);
 
       // Validate consistency
       expect(consistencyChecks.consistencyRate).toBeGreaterThan(0.95); // 95% consistency
@@ -559,7 +559,7 @@ describe('Data Integrity Validation Tests', () => {
   });
 
   // Helper methods for corruption and consistency checks
-  private async performCorruptionChecks(testState: any, testReceipts: any[]): Promise<any> {
+  async function performCorruptionChecks(testState: any, testReceipts: any[]): Promise<any> {
     const receipts = await testState.supabase
       .from('receipts')
       .select('*')
@@ -612,7 +612,7 @@ describe('Data Integrity Validation Tests', () => {
     };
   }
 
-  private async performConsistencyChecks(testState: any, testReceipts: any[]): Promise<any> {
+  async function performConsistencyChecks(testState: any, testReceipts: any[]): Promise<any> {
     const receipts = await testState.supabase
       .from('receipts')
       .select('*')

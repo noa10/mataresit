@@ -16,7 +16,7 @@ describe('Batch Upload Performance Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let testSessions: any[] = [];
+  const testSessions: any[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('batch-upload-perf-test@example.com');
@@ -82,7 +82,7 @@ describe('Batch Upload Performance Tests', () => {
       // Track performance metrics
       const batchStartTime = performance.now();
       let queueWaitTime = 0;
-      let rateLimitHits = 0;
+      const rateLimitHits = 0;
 
       // Add all items to queue
       const queueStartTime = performance.now();

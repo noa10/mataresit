@@ -90,7 +90,7 @@ describe('Peak Usage Load Tests', () => {
       console.log(`✅ Avg Requests per User: ${avgRequestsPerUser.toFixed(1)}`);
       
       // Validate system health trends
-      const healthTrend = this.analyzeHealthTrend(results.systemHealth);
+      const healthTrend = analyzeHealthTrend(results.systemHealth);
       expect(healthTrend.stable).toBe(true);
       
       console.log(`✅ System Health: ${healthTrend.stable ? 'Stable' : 'Unstable'}`);
@@ -104,9 +104,9 @@ describe('Peak Usage Load Tests', () => {
       const results = await loadTestRunner.runLoadTest(PEAK_USAGE_CONFIG);
       
       // Analyze performance consistency over time
-      const timeWindows = this.divideIntoTimeWindows(results.systemHealth, 60000); // 1-minute windows
-      const throughputVariability = this.calculateThroughputVariability(timeWindows);
-      const responseTimeVariability = this.calculateResponseTimeVariability(timeWindows);
+      const timeWindows = divideIntoTimeWindows(results.systemHealth, 60000); // 1-minute windows
+      const throughputVariability = calculateThroughputVariability(timeWindows);
+      const responseTimeVariability = calculateResponseTimeVariability(timeWindows);
       
       // Performance should be consistent (low variability)
       expect(throughputVariability).toBeLessThan(0.3); // 30% coefficient of variation
@@ -191,7 +191,7 @@ describe('Peak Usage Load Tests', () => {
       const results = await loadTestRunner.runLoadTest(PEAK_USAGE_CONFIG);
       
       // Analyze system health metrics
-      const healthMetrics = this.analyzeSystemHealth(results.systemHealth);
+      const healthMetrics = analyzeSystemHealth(results.systemHealth);
       
       // CPU usage should be reasonable
       expect(healthMetrics.avgCpuUsage).toBeLessThan(0.80); // 80%
@@ -236,7 +236,7 @@ describe('Peak Usage Load Tests', () => {
       const results = await loadTestRunner.runLoadTest(spikeConfig);
       
       // Validate spike handling
-      const spikeRecoveryTime = this.calculateSpikeRecoveryTime(results.systemHealth);
+      const spikeRecoveryTime = calculateSpikeRecoveryTime(results.systemHealth);
       
       // System should recover within 2 minutes
       expect(spikeRecoveryTime).toBeLessThan(120000); // 2 minutes
@@ -257,21 +257,21 @@ describe('Peak Usage Load Tests', () => {
   });
 
   // Helper methods for analysis
-  private analyzeHealthTrend(healthSnapshots: any[]): { stable: boolean; trend: string } {
+  function analyzeHealthTrend(healthSnapshots: any[]): { stable: boolean; trend: string } {
     if (healthSnapshots.length < 10) {
       return { stable: true, trend: 'insufficient_data' };
     }
 
-    const cpuTrend = this.calculateTrend(healthSnapshots.map(h => h.cpuUsage));
-    const memoryTrend = this.calculateTrend(healthSnapshots.map(h => h.memoryUsage));
-    const errorTrend = this.calculateTrend(healthSnapshots.map(h => h.errorRate));
+    const cpuTrend = calculateTrend(healthSnapshots.map(h => h.cpuUsage));
+    const memoryTrend = calculateTrend(healthSnapshots.map(h => h.memoryUsage));
+    const errorTrend = calculateTrend(healthSnapshots.map(h => h.errorRate));
 
     const stable = Math.abs(cpuTrend) < 0.1 && Math.abs(memoryTrend) < 0.1 && Math.abs(errorTrend) < 0.05;
 
     return { stable, trend: stable ? 'stable' : 'unstable' };
   }
 
-  private calculateTrend(values: number[]): number {
+  function calculateTrend(values: number[]): number {
     const n = values.length;
     const sumX = (n * (n - 1)) / 2;
     const sumY = values.reduce((sum, val) => sum + val, 0);
@@ -281,7 +281,7 @@ describe('Peak Usage Load Tests', () => {
     return (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
   }
 
-  private divideIntoTimeWindows(healthSnapshots: any[], windowSizeMs: number): any[] {
+  function divideIntoTimeWindows(healthSnapshots: any[], windowSizeMs: number): any[] {
     const windows: any[] = [];
     const startTime = healthSnapshots[0]?.timestamp || Date.now();
 
@@ -311,21 +311,21 @@ describe('Peak Usage Load Tests', () => {
     return windows.filter(w => w.snapshots.length > 0);
   }
 
-  private calculateThroughputVariability(timeWindows: any[]): number {
+  function calculateThroughputVariability(timeWindows: any[]): number {
     const throughputs = timeWindows.map(w => w.avgThroughput);
     const mean = throughputs.reduce((sum, t) => sum + t, 0) / throughputs.length;
     const variance = throughputs.reduce((sum, t) => sum + Math.pow(t - mean, 2), 0) / throughputs.length;
     return Math.sqrt(variance) / mean; // Coefficient of variation
   }
 
-  private calculateResponseTimeVariability(timeWindows: any[]): number {
+  function calculateResponseTimeVariability(timeWindows: any[]): number {
     const responseTimes = timeWindows.map(w => w.avgResponseTime);
     const mean = responseTimes.reduce((sum, t) => sum + t, 0) / responseTimes.length;
     const variance = responseTimes.reduce((sum, t) => sum + Math.pow(t - mean, 2), 0) / responseTimes.length;
     return Math.sqrt(variance) / mean; // Coefficient of variation
   }
 
-  private analyzeSystemHealth(healthSnapshots: any[]): any {
+  function analyzeSystemHealth(healthSnapshots: any[]): any {
     return {
       avgCpuUsage: healthSnapshots.reduce((sum, h) => sum + h.cpuUsage, 0) / healthSnapshots.length,
       maxCpuUsage: Math.max(...healthSnapshots.map(h => h.cpuUsage)),
@@ -337,7 +337,7 @@ describe('Peak Usage Load Tests', () => {
     };
   }
 
-  private calculateSpikeRecoveryTime(healthSnapshots: any[]): number {
+  function calculateSpikeRecoveryTime(healthSnapshots: any[]): number {
     // Find the peak response time
     const peakResponseTime = Math.max(...healthSnapshots.map(h => h.avgResponseTime));
     const peakIndex = healthSnapshots.findIndex(h => h.avgResponseTime === peakResponseTime);

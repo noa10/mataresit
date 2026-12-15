@@ -69,7 +69,7 @@ async function getMigrationStats(): Promise<MigrationStats> {
     });
     
     // Get quality metrics (if available)
-    let qualityMetrics = {
+    const qualityMetrics = {
       averageQualityScore: 0,
       syntheticContentRate: 0,
       enhancedProcessingRate: 0

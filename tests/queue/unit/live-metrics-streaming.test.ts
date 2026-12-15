@@ -239,7 +239,7 @@ describe('Live Metrics Streaming Tests', () => {
     mockStream = new MockLiveMetricsStream();
 
     // Setup React mock implementations
-    let stateValues: any = {};
+    const stateValues: any = {};
     React.useState.mockImplementation((initial) => {
       const key = Math.random().toString();
       stateValues[key] = initial;

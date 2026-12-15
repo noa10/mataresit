@@ -131,7 +131,7 @@ async function analyzeByDateRanges(): Promise<DateRangeAnalysis[]> {
     // Generate monthly date ranges for analysis
     const dateRanges: { start: string; end: string; label: string }[] = [];
     
-    let currentDate = new Date(earliestDate);
+    const currentDate = new Date(earliestDate);
     currentDate.setDate(1); // Start of month
     
     while (currentDate <= latestDate) {

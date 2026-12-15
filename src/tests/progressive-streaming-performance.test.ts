@@ -209,8 +209,8 @@ describe('Progressive Streaming Performance Tests', () => {
 
   describe('Streaming Response Generator', () => {
     it('should generate response with streaming enabled', async () => {
-      let progressUpdates: number[] = [];
-      let chunks: any[] = [];
+      const progressUpdates: number[] = [];
+      const chunks: any[] = [];
       let finalResponse: any = null;
 
       await streamingResponseGenerator.generateStreamingResponse(

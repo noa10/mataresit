@@ -213,7 +213,7 @@ export class PersonalizedChatService {
     responseStyle?: string
   ): Promise<AdaptiveResponseConfig> {
     // Default configuration
-    let config: AdaptiveResponseConfig = {
+    const config: AdaptiveResponseConfig = {
       communication_style: { style: 'balanced' },
       response_length: { length: 'moderate' },
       technical_detail: { level: 'intermediate' },
