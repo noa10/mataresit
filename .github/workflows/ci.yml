@@ -302,58 +302,27 @@ jobs:
       - name: Run unit tests
         id: unit-tests
         run: |
-          # `npm run <script> --dry-run` is not a dry run: npm forwards the flag
-          # to the script and executes it. The old guard therefore ran the whole
-          # suite, and a *failing* run (stderr discarded) sent control to the else
-          # branch, which logged "not configured, skipping" and wrote passed=true.
-          # Read package.json for a real presence check instead.
-          if [[ -z "$(node -p "require('./package.json').scripts['test:unit'] || ''")" ]]; then
-            echo "Unit tests not configured, skipping"
-            echo "passed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Record the real exit code. Reporting passed=true unconditionally hid
-          # failing suites from the deployment gate.
+          set -o pipefail
           npm run test:unit 2>&1 | tee unit-test-results.txt
-          if [[ ${PIPESTATUS[0]} -eq 0 ]]; then
-            echo "passed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "passed=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Unit tests failed — see the test-results artifact (unit-test-results.txt) for details."
-          fi
-        continue-on-error: true
 
       - name: Run integration tests
         id: integration-tests
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
         run: |
           # Skip integration tests if test secrets are not available (e.g. fork/dependabot PRs)
           if [ -z "$TEST_SUPABASE_URL" ] || [ -z "$TEST_SUPABASE_ANON_KEY" ] || [ -z "$TEST_SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "⚠️ Test secrets not available (Dependabot/fork PR). Integration tests did NOT run."
             echo "::warning::Integration tests skipped: test secrets unavailable, so this run has no integration coverage."
             echo "skipped=true" >> "$GITHUB_OUTPUT"
-            echo "passed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Same non-dry-run caveat as the unit-test step: the old guard executed
-          # the suite as its `if` condition. Check package.json for presence.
-          if [[ -n "$(node -p "require('./package.json').scripts['test:integration'] || ''")" ]]; then
-            npm run test:integration 2>&1 | tee integration-test-results.txt
-            if [[ ${PIPESTATUS[0]} -eq 0 ]]; then
-              echo "passed=true" >> $GITHUB_OUTPUT
-            else
-              echo "passed=false" >> $GITHUB_OUTPUT
-            fi
-          else
-            echo "Integration tests not configured, skipping"
-            echo "passed=true" >> $GITHUB_OUTPUT
-          fi
+          set -o pipefail
+          npm run test:integration 2>&1 | tee integration-test-results.txt
         env:
           TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
           TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
           TEST_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.TEST_SUPABASE_SERVICE_ROLE_KEY }}
           TEST_GEMINI_API_KEY: ${{ secrets.TEST_GEMINI_API_KEY }}
-        continue-on-error: true
 
       - name: Test Supabase connectivity
         run: |
@@ -366,15 +335,16 @@ jobs:
 
       - name: Evaluate test results
         id: test-results
+        if: ${{ !cancelled() }}
         run: |
           TESTS_PASSED=true
 
-          if [[ "${{ steps.unit-tests.outputs.passed }}" != "true" ]]; then
+          if [[ "${{ steps.unit-tests.outcome }}" != "success" ]]; then
             echo "Unit tests failed"
             TESTS_PASSED=false
           fi
 
-          if [[ "${{ steps.integration-tests.outputs.passed }}" != "true" ]]; then
+          if [[ "${{ steps.integration-tests.outcome }}" != "success" ]]; then
             echo "Integration tests failed"
             TESTS_PASSED=false
           fi
@@ -506,6 +476,7 @@ jobs:
     name: Deployment Readiness Gate
     runs-on: ubuntu-latest
     needs: [code-quality, test, build]
+    if: ${{ !cancelled() }}
     outputs:
       deployment-ready: ${{ steps.gate-check.outputs.ready }}
       gate-status: ${{ steps.gate-check.outputs.status }}
@@ -519,25 +490,26 @@ jobs:
           GATE_STATUS="✅ All checks passed"
 
           # Check code quality
-          if [[ "${{ needs.code-quality.outputs.quality-passed }}" != "true" ]]; then
+          if [[ "${{ needs.code-quality.result }}" != "success" || "${{ needs.code-quality.outputs.quality-passed }}" != "true" ]]; then
             if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
               echo "❌ Code quality checks failed (blocking for main branch)"
               DEPLOYMENT_READY=false
               GATE_STATUS="❌ Code quality checks failed"
             else
               echo "⚠️ Code quality checks failed (non-blocking for feature branches)"
+              GATE_STATUS="⚠️ Ready with non-blocking code quality warnings"
             fi
           fi
 
           # Check tests
-          if [[ "${{ needs.test.outputs.tests-passed }}" != "true" ]]; then
+          if [[ "${{ needs.test.result }}" != "success" || "${{ needs.test.outputs.tests-passed }}" != "true" ]]; then
             echo "❌ Tests failed"
             DEPLOYMENT_READY=false
             GATE_STATUS="❌ Tests failed"
           fi
 
           # Check build
-          if [[ "${{ needs.build.outputs.build-success }}" != "true" ]]; then
+          if [[ "${{ needs.build.result }}" != "success" || "${{ needs.build.outputs.build-success }}" != "true" ]]; then
             echo "❌ Build failed"
             DEPLOYMENT_READY=false
             GATE_STATUS="❌ Build failed"
@@ -571,7 +543,7 @@ jobs:
           # Dependabot/fork PRs the secrets are absent, so the unit suite is all
           # that actually ran and the summary should say so.
           TESTS_LABEL="❌ Failed"
-          if [[ "${{ needs.test.outputs.tests-passed }}" == "true" ]]; then
+          if [[ "${{ needs.test.result }}" == "success" && "${{ needs.test.outputs.tests-passed }}" == "true" ]]; then
             if [[ "${{ needs.test.outputs.integration-skipped }}" == "true" ]]; then
               TESTS_LABEL="✅ Passed (integration skipped)"
             else
@@ -580,7 +552,7 @@ jobs:
           fi
           echo "- **Tests**: $TESTS_LABEL" >> $GITHUB_STEP_SUMMARY
 
-          echo "- **Build**: ${{ needs.build.outputs.build-success == 'true' && '✅ Passed' || '❌ Failed' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build**: ${{ needs.build.result == 'success' && needs.build.outputs.build-success == 'true' && '✅ Passed' || '❌ Failed' }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [[ "${{ steps.gate-check.outputs.ready }}" == "true" ]]; then
@@ -590,5 +562,6 @@ jobs:
             fi
           else
             echo "🚫 **Not ready for deployment. Please fix the failing checks.**" >> $GITHUB_STEP_SUMMARY
+            exit 1
           fi
 
