@@ -439,7 +439,9 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         expect(screen.getByText('Advanced Analytics')).toBeInTheDocument();
       });
 
-      // Should not crash the component
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Live updates unavailable',
+      }));
       expect(screen.getByText('Real-time')).toBeInTheDocument();
       
       consoleErrorSpy.mockRestore();

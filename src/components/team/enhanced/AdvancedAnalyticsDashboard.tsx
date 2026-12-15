@@ -145,7 +145,10 @@ export function AdvancedAnalyticsDashboard({
       );
     } catch (error) {
       console.error('Failed to subscribe to analytics updates', error);
-      setRealTimeEnabled(false);
+      toast({
+        title: "Live updates unavailable",
+        description: "Analytics will still refresh every five minutes.",
+      });
     }
   }, [teamId, realTimeEnabled]);
 
