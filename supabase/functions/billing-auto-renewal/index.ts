@@ -5,6 +5,11 @@ import { getFrontendUrl } from "../_shared/site-url.ts";
 import { getServiceRoleKey } from '../_shared/service-role.ts';
 import { isPrivileged, isSelf, resolveCaller } from '../_shared/function-auth.ts';
 import { deriveDisplayName } from '../_shared/profile-name.ts';
+import {
+  getUpcomingRenewals,
+  type UpcomingRenewal,
+  updateRenewalTracking,
+} from '../_shared/renewal-tracking.ts';
 
 // Initialize Supabase client
 const supabaseClient = createClient(
@@ -98,6 +103,15 @@ serve(async (req) => {
   }
 });
 
+type UpcomingRenewalResult =
+  | {
+    user_id: string;
+    status: 'processed';
+    days_until_renewal: number;
+    reminder_scheduled: boolean;
+  }
+  | { user_id: string; status: 'error'; error: string };
+
 /**
  * Process upcoming renewals and schedule reminder emails
  */
@@ -106,15 +120,11 @@ async function processUpcomingRenewals() {
   
   try {
     // Get subscriptions that need renewal reminders
-    const { data: upcomingRenewals, error } = await supabaseClient.rpc('get_upcoming_renewals');
-    
-    if (error) {
-      throw new Error(`Failed to get upcoming renewals: ${error.message}`);
-    }
+    const upcomingRenewals = await getUpcomingRenewals(supabaseClient);
 
-    const results = [];
-    
-    for (const renewal of upcomingRenewals || []) {
+    const results: UpcomingRenewalResult[] = [];
+
+    for (const renewal of upcomingRenewals) {
       try {
         // Get user's billing preferences
         const billingPrefs = await getBillingPreferences(renewal.user_id);
@@ -134,14 +144,7 @@ async function processUpcomingRenewals() {
         }
 
         // Update renewal tracking
-        await supabaseClient.rpc('update_subscription_renewal_tracking', {
-          p_user_id: renewal.user_id,
-          p_stripe_subscription_id: renewal.stripe_subscription_id,
-          p_current_period_start: renewal.current_period_start,
-          p_current_period_end: renewal.current_period_end,
-          p_current_tier: renewal.current_tier,
-          p_current_price_id: renewal.current_price_id
-        });
+        await updateRenewalTracking(supabaseClient, renewal);
 
         results.push({
           user_id: renewal.user_id,
@@ -763,7 +766,7 @@ async function getBillingPreferences(userId: string) {
 /**
  * Schedule a billing reminder email
  */
-async function scheduleReminderEmail(renewal: any, daysUntilRenewal: number) {
+async function scheduleReminderEmail(renewal: UpcomingRenewal, daysUntilRenewal: number) {
   console.log(`Scheduling reminder email for user ${renewal.user_id}, ${daysUntilRenewal} days until renewal`);
 
   // Get user profile for email details

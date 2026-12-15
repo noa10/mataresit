@@ -116,6 +116,7 @@ ON CONFLICT (id) DO NOTHING;
 DO $$
 DECLARE
   v_tracking_id UUID;
+  v_updated_id UUID;
 BEGIN
   v_tracking_id := public.update_subscription_renewal_tracking(
     p_user_id => '25100000-0000-4000-8000-0000000000aa',
@@ -131,9 +132,27 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM public.subscription_renewal_tracking WHERE id = v_tracking_id
+    SELECT 1 FROM public.subscription_renewal_tracking
+    WHERE id = v_tracking_id AND status = 'active'
   ) THEN
-    RAISE EXCEPTION 'the canonical renewal-tracking function did not write a tracking row';
+    RAISE EXCEPTION 'the canonical renewal-tracking function did not default the row to active';
+  END IF;
+
+  v_updated_id := public.update_subscription_renewal_tracking(
+    p_user_id => '25100000-0000-4000-8000-0000000000aa',
+    p_stripe_subscription_id => 'sub_overload_probe',
+    p_current_period_start => '2026-01-01T00:00:00Z',
+    p_current_period_end => '2026-02-01T00:00:00Z',
+    p_current_tier => 'pro',
+    p_current_price_id => 'price_overload_probe',
+    p_status => 'past_due'
+  );
+
+  IF v_updated_id IS DISTINCT FROM v_tracking_id OR NOT EXISTS (
+    SELECT 1 FROM public.subscription_renewal_tracking
+    WHERE id = v_tracking_id AND status = 'past_due'
+  ) THEN
+    RAISE EXCEPTION 'an explicit status must update the same renewal-tracking row';
   END IF;
 
   DELETE FROM public.subscription_renewal_tracking WHERE id = v_tracking_id;
