@@ -89,9 +89,10 @@ export function AdvancedAnalyticsDashboard({
             : Promise.resolve({ success: false, error: 'Insufficient permissions' })
         ]);
 
-        if (teamResponse.success) {
-          setTeamAnalytics(teamResponse.data);
+        if (!teamResponse.success) {
+          throw new Error(teamResponse.error || 'Failed to load team analytics');
         }
+        setTeamAnalytics(teamResponse.data);
 
         if (summaryResponse.success) {
           setAnalyticsSummary(summaryResponse.data);
@@ -127,24 +128,25 @@ export function AdvancedAnalyticsDashboard({
   useEffect(() => {
     if (!realTimeEnabled || !teamId) return;
 
-    const unsubscribe = advancedAnalyticsService.subscribeToAnalyticsUpdates(
-      teamId,
-      (payload) => {
-        console.log('Real-time analytics update:', payload);
-        // Refresh data when updates are received
-        loadAnalyticsData();
+    try {
+      return advancedAnalyticsService.subscribeToAnalyticsUpdates(
+        teamId,
+        (payload) => {
+          console.log('Real-time analytics update:', payload);
+          // Refresh data when updates are received
+          loadAnalyticsData();
 
-        toast({
-          title: "Analytics Updated",
-          description: "Real-time data update received.",
-          duration: 2000,
-        });
-      }
-    );
-
-    return () => {
-      unsubscribe();
-    };
+          toast({
+            title: "Analytics Updated",
+            description: "Real-time data update received.",
+            duration: 2000,
+          });
+        }
+      );
+    } catch (error) {
+      console.error('Failed to subscribe to analytics updates', error);
+      setRealTimeEnabled(false);
+    }
   }, [teamId, realTimeEnabled]);
 
   // Auto-refresh every 5 minutes

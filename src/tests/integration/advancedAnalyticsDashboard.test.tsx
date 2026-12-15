@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi, Mock } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi, Mock } from 'vitest';
 import { AdvancedAnalyticsDashboard } from '@/components/team/enhanced/AdvancedAnalyticsDashboard';
 import { advancedAnalyticsService } from '@/services/advancedAnalyticsService';
 import { useToast } from '@/hooks/use-toast';
@@ -135,6 +135,8 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
     }
   };
 
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     vi.clearAllMocks();
     
@@ -175,8 +177,8 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
       // Check key metrics are displayed
       expect(screen.getByText('excellent')).toBeInTheDocument(); // Team health
       expect(screen.getByText('86')).toBeInTheDocument(); // Rounded engagement score
-      expect(screen.getByText('3')).toBeInTheDocument(); // High performers
-      expect(screen.getByText('0')).toBeInTheDocument(); // At risk members
+      expect(within(screen.getByRole('heading', { name: 'High Performers' }).parentElement.parentElement).getByText('3')).toBeInTheDocument(); // High performers
+      expect(within(screen.getByRole('heading', { name: 'At Risk Members' }).parentElement.parentElement).getByText('0')).toBeInTheDocument(); // At risk members
     });
 
     it('should handle analytics loading errors gracefully', async () => {
@@ -206,7 +208,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
       });
 
       // Check performance distribution numbers
-      expect(screen.getByText('3')).toBeInTheDocument(); // High performers
+      expect(within(screen.getByRole('tabpanel')).getByText('3')).toBeInTheDocument(); // High performers
       expect(screen.getByText('5')).toBeInTheDocument(); // Solid contributors
     });
 
@@ -217,7 +219,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         expect(screen.getByRole('tab', { name: 'Collaboration' })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Collaboration' }));
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Collaboration' }));
       
       await waitFor(() => {
         expect(screen.getByTestId('collaboration-chart')).toBeInTheDocument();
@@ -232,7 +234,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         expect(screen.getByRole('tab', { name: 'Predictive' })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Predictive' }));
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Predictive' }));
       
       await waitFor(() => {
         expect(screen.getByTestId('predictive-chart')).toBeInTheDocument();
@@ -255,7 +257,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         expect(screen.getByRole('tab', { name: 'ROI Analysis' })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('tab', { name: 'ROI Analysis' }));
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'ROI Analysis' }));
       
       await waitFor(() => {
         expect(screen.getByTestId('roi-chart')).toBeInTheDocument();
@@ -270,7 +272,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         expect(screen.getByRole('tab', { name: 'Comparative' })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Comparative' }));
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Comparative' }));
       
       await waitFor(() => {
         expect(screen.getByTestId('comparative-chart')).toBeInTheDocument();
@@ -284,11 +286,11 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
       render(<AdvancedAnalyticsDashboard teamId={mockTeamId} />);
       
       await waitFor(() => {
-        expect(screen.getByDisplayValue('Last Month')).toBeInTheDocument();
+        expect(screen.getByText('Last Month', { selector: 'button span' })).toBeInTheDocument();
       });
 
       // Change timeframe
-      fireEvent.click(screen.getByDisplayValue('Last Month'));
+      fireEvent.keyDown(screen.getByText('Last Month', { selector: 'button span' }), { key: 'ArrowDown' });
       fireEvent.click(screen.getByText('Last Week'));
       
       await waitFor(() => {
@@ -349,15 +351,7 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         }
       });
 
-      // Mock document.createElement and related DOM methods
-      const mockLink = {
-        href: '',
-        download: '',
-        click: vi.fn()
-      };
-      const createElementSpy = vi.spyOn(document, 'createElement').mockReturnValue(mockLink as any);
-      const appendChildSpy = vi.spyOn(document.body, 'appendChild').mockImplementation(() => mockLink as any);
-      const removeChildSpy = vi.spyOn(document.body, 'removeChild').mockImplementation(() => mockLink as any);
+      const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
       render(<AdvancedAnalyticsDashboard teamId={mockTeamId} />);
       
@@ -382,14 +376,8 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
         });
       });
 
-      // Verify download link was created and clicked
-      expect(createElementSpy).toHaveBeenCalledWith('a');
-      expect(mockLink.click).toHaveBeenCalled();
-      
-      // Cleanup
-      createElementSpy.mockRestore();
-      appendChildSpy.mockRestore();
-      removeChildSpy.mockRestore();
+      expect(download).toHaveBeenCalledOnce();
+      expect(download.mock.contexts[0].download).toMatch(/^advanced-analytics-.*\.json$/);
     });
   });
 
@@ -398,10 +386,10 @@ describe('AdvancedAnalyticsDashboard Integration Tests', () => {
       render(<AdvancedAnalyticsDashboard teamId={mockTeamId} selectedMemberId="user1" />);
       
       await waitFor(() => {
-        expect(screen.getByDisplayValue('Team Overview')).toBeInTheDocument();
+        expect(screen.getByText('Team Overview', { selector: 'button span' })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByDisplayValue('Team Overview'));
+      fireEvent.keyDown(screen.getByText('Team Overview', { selector: 'button span' }), { key: 'ArrowDown' });
       fireEvent.click(screen.getByText('Individual'));
       
       await waitFor(() => {
