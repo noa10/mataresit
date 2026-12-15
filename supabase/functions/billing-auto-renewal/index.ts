@@ -7,8 +7,8 @@ import { isPrivileged, isSelf, resolveCaller } from '../_shared/function-auth.ts
 import { deriveDisplayName } from '../_shared/profile-name.ts';
 import {
   getUpcomingRenewals,
+  processUpcomingRenewalBatch,
   type UpcomingRenewal,
-  updateRenewalTracking,
 } from '../_shared/renewal-tracking.ts';
 
 // Initialize Supabase client
@@ -103,15 +103,6 @@ serve(async (req) => {
   }
 });
 
-type UpcomingRenewalResult =
-  | {
-    user_id: string;
-    status: 'processed';
-    days_until_renewal: number;
-    reminder_scheduled: boolean;
-  }
-  | { user_id: string; status: 'error'; error: string };
-
 /**
  * Process upcoming renewals and schedule reminder emails
  */
@@ -122,46 +113,11 @@ async function processUpcomingRenewals() {
     // Get subscriptions that need renewal reminders
     const upcomingRenewals = await getUpcomingRenewals(supabaseClient);
 
-    const results: UpcomingRenewalResult[] = [];
-
-    for (const renewal of upcomingRenewals) {
-      try {
-        // Get user's billing preferences
-        const billingPrefs = await getBillingPreferences(renewal.user_id);
-        
-        if (!billingPrefs.auto_renewal_enabled) {
-          console.log(`Auto-renewal disabled for user ${renewal.user_id}, skipping`);
-          continue;
-        }
-
-        // Check if we need to send reminder emails
-        const daysUntilRenewal = Math.ceil(
-          (new Date(renewal.next_renewal_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-        );
-
-        if (billingPrefs.reminder_days_before_renewal.includes(daysUntilRenewal)) {
-          await scheduleReminderEmail(renewal, daysUntilRenewal);
-        }
-
-        // Update renewal tracking
-        await updateRenewalTracking(supabaseClient, renewal);
-
-        results.push({
-          user_id: renewal.user_id,
-          status: 'processed',
-          days_until_renewal: daysUntilRenewal,
-          reminder_scheduled: billingPrefs.reminder_days_before_renewal.includes(daysUntilRenewal)
-        });
-
-      } catch (error) {
-        console.error(`Error processing renewal for user ${renewal.user_id}:`, error);
-        results.push({
-          user_id: renewal.user_id,
-          status: 'error',
-          error: error.message
-        });
-      }
-    }
+    const results = await processUpcomingRenewalBatch(upcomingRenewals, {
+      client: supabaseClient,
+      getBillingPreferences,
+      scheduleReminderEmail,
+    });
 
     return new Response(
       JSON.stringify({

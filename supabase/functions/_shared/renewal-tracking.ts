@@ -30,8 +30,11 @@ type RpcResult<T> = PromiseLike<
   { data: T | null; error: { message: string } | null }
 >;
 
+// Migrations return amount; an older generated snapshot calls it renewal_amount.
+type UpcomingRenewalRow = UpcomingRenewal & { renewal_amount?: number | null };
+
 type UpcomingRenewalsClient = {
-  rpc(name: "get_upcoming_renewals"): RpcResult<UpcomingRenewal[]>;
+  rpc(name: "get_upcoming_renewals"): RpcResult<UpcomingRenewalRow[]>;
 };
 
 type RenewalTrackingClient = {
@@ -48,7 +51,12 @@ export async function getUpcomingRenewals(
   if (error) {
     throw new Error(`Failed to get upcoming renewals: ${error.message}`);
   }
-  return data ?? [];
+  return (data ?? []).map(({ renewal_amount, ...renewal }) => {
+    if (renewal.amount == null && renewal_amount != null) {
+      return { ...renewal, amount: renewal_amount };
+    }
+    return renewal;
+  });
 }
 
 export async function updateRenewalTracking(
@@ -67,4 +75,81 @@ export async function updateRenewalTracking(
   if (error) {
     throw new Error(`Failed to update renewal tracking: ${error.message}`);
   }
+}
+
+type UpcomingRenewalResult =
+  | {
+    user_id: string;
+    status: "processed";
+    days_until_renewal: number;
+    reminder_scheduled: boolean;
+  }
+  | { user_id: string; status: "error"; error: string };
+
+type RenewalBatchDependencies = {
+  client: RenewalTrackingClient;
+  getBillingPreferences(userId: string): Promise<{
+    auto_renewal_enabled: boolean | null;
+    reminder_days_before_renewal: number[];
+  }>;
+  scheduleReminderEmail(
+    renewal: UpcomingRenewal,
+    daysUntilRenewal: number,
+  ): Promise<void>;
+};
+
+export async function processUpcomingRenewalBatch(
+  renewals: readonly UpcomingRenewal[],
+  { client, getBillingPreferences, scheduleReminderEmail }:
+    RenewalBatchDependencies,
+): Promise<UpcomingRenewalResult[]> {
+  const results: UpcomingRenewalResult[] = [];
+
+  for (const renewal of renewals) {
+    try {
+      // Get user's billing preferences
+      const billingPrefs = await getBillingPreferences(renewal.user_id);
+
+      if (!billingPrefs.auto_renewal_enabled) {
+        console.log(
+          `Auto-renewal disabled for user ${renewal.user_id}, skipping`,
+        );
+        continue;
+      }
+
+      // Check if we need to send reminder emails
+      const daysUntilRenewal = Math.ceil(
+        (new Date(renewal.next_renewal_date).getTime() - Date.now()) /
+          (1000 * 60 * 60 * 24),
+      );
+
+      const shouldSendReminder = billingPrefs.reminder_days_before_renewal
+        .includes(daysUntilRenewal);
+      if (shouldSendReminder) {
+        await scheduleReminderEmail(renewal, daysUntilRenewal);
+      }
+
+      // Update renewal tracking
+      await updateRenewalTracking(client, renewal);
+
+      results.push({
+        user_id: renewal.user_id,
+        status: "processed",
+        days_until_renewal: daysUntilRenewal,
+        reminder_scheduled: shouldSendReminder,
+      });
+    } catch (error) {
+      console.error(
+        `Error processing renewal for user ${renewal.user_id}:`,
+        error,
+      );
+      results.push({
+        user_id: renewal.user_id,
+        status: "error",
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return results;
 }
