@@ -550,6 +550,7 @@ jobs:
           deno test --config supabase/functions/deno.json --allow-env --allow-read \
             supabase/functions/_shared/checkout-locks_test.ts \
             supabase/functions/_shared/billing_schema_restore_static_test.ts \
+            supabase/functions/_shared/renewal-tracking_test.ts \
             supabase/functions/_shared/profile-name_test.ts \
             supabase/functions/_shared/billing_preferences_upsert_static_test.ts \
             supabase/functions/_shared/html-escape_test.ts \

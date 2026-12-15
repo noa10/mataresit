@@ -6840,12 +6840,11 @@ export type Database = {
       }
       update_subscription_renewal_tracking: {
         Args: {
-          p_currency?: string
           p_current_period_end: string
           p_current_period_start: string
-          p_current_price_id?: string
-          p_current_tier: string
-          p_renewal_amount?: number
+          p_current_price_id: string
+          p_current_tier: Database["public"]["Enums"]["subscription_tier"]
+          p_status?: string
           p_stripe_subscription_id: string
           p_user_id: string
         }

@@ -676,6 +676,18 @@ export type Database = {
         Args: { receipt_id: string }
         Returns: undefined
       }
+      update_subscription_renewal_tracking: {
+        Args: {
+          p_current_period_end: string
+          p_current_period_start: string
+          p_current_price_id: string
+          p_current_tier: Database["public"]["Enums"]["subscription_tier"]
+          p_status?: string
+          p_stripe_subscription_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       urlencode: {
         Args: { data: Json } | { string: string } | { string: string }
         Returns: string

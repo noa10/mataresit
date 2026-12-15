@@ -2423,7 +2423,7 @@
   },
   "supabase/functions/billing-auto-renewal/index.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "supabase/functions/billing-health-check/index.ts": {
