@@ -29,6 +29,15 @@ const USER_CONTROLLED_FIELDS = [
   'removedByUserEmail',
   'removalReason',
   'transferredToUserName',
+  'claimTitle',
+  'claimantName',
+  'rejectionReason',
+  'merchant',
+  'comment',
+  'reason',
+  'message',
+  'actorName',
+  'paymentMethodBrand',
 ] as const;
 
 const HTML_LINE = /<[a-z][a-z0-9]*[\s>/]/i;
@@ -43,7 +52,7 @@ Deno.test('no HTML body interpolates a user-controlled field without escaping it
       if (!HTML_LINE.test(line)) continue;
 
       for (const field of USER_CONTROLLED_FIELDS) {
-        if (!line.includes('${data.' + field + '}')) continue;
+        if (!new RegExp(`\\$\\{data\\.${field}\\s*(?:\\}|\\|\\||\\?\\?)`).test(line)) continue;
         offenders.push(`${name}:${index + 1}: ${field} — ${line.trim()}`);
       }
     }

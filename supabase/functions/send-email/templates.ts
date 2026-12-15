@@ -313,11 +313,11 @@ export function generateClaimNotificationEmail(data: ClaimNotificationEmailData)
           <p>${statusMessage}</p>
           
           <div class="claim-details">
-            <h3>${data.claimTitle}</h3>
-            <p><strong>Amount:</strong> <span class="amount">${data.currency} ${data.claimAmount.toFixed(2)}</span></p>
-            <p><strong>Submitted by:</strong> ${data.claimantName}</p>
+            <h3>${escapeHtml(data.claimTitle)}</h3>
+            <p><strong>Amount:</strong> <span class="amount">${escapeHtml(data.currency)} ${data.claimAmount.toFixed(2)}</span></p>
+            <p><strong>Submitted by:</strong> ${escapeHtml(data.claimantName)}</p>
             <p><strong>Team:</strong> ${escapeHtml(data.teamName)}</p>
-            ${data.rejectionReason ? `<p><strong>Rejection Reason:</strong> ${data.rejectionReason}</p>` : ''}
+            ${data.rejectionReason ? `<p><strong>Rejection Reason:</strong> ${escapeHtml(data.rejectionReason)}</p>` : ''}
           </div>
           
           <div style="text-align: center;">
@@ -437,13 +437,13 @@ export function generateReceiptProcessingEmail(data: ReceiptProcessingEmailData)
     <div class="content">
       <p>Hi ${escapeHtml(data.recipientName)},</p>
 
-      <p>${statusInfo.message}</p>
+      <p>${escapeHtml(statusInfo.message)}</p>
 
       <div class="receipt-info">
         <h3>Receipt Details</h3>
         <p><strong>Receipt ID:</strong> ${data.receiptId}</p>
-        ${data.merchant ? `<p><strong>Merchant:</strong> ${data.merchant}</p>` : ''}
-        ${data.total ? `<p><strong>Amount:</strong> ${data.currency || 'MYR'} ${data.total}</p>` : ''}
+        ${data.merchant ? `<p><strong>Merchant:</strong> ${escapeHtml(data.merchant)}</p>` : ''}
+        ${data.total ? `<p><strong>Amount:</strong> ${escapeHtml(data.currency || 'MYR')} ${data.total}</p>` : ''}
         ${data.teamName ? `<p><strong>Team:</strong> ${escapeHtml(data.teamName)}</p>` : ''}
       </div>
 
@@ -703,18 +703,18 @@ export function generateTeamCollaborationEmail(data: TeamCollaborationEmailData)
     <div class="content">
       <p>Hi ${escapeHtml(data.recipientName)},</p>
 
-      <p>${actionInfo.message}</p>
+      <p>${escapeHtml(actionInfo.message)}</p>
 
-      ${data.comment ? `<div class="comment-box">"${data.comment}"</div>` : ''}
-      ${data.reason ? `<div class="comment-box"><strong>Reason:</strong> ${data.reason}</div>` : ''}
-      ${data.message ? `<div class="comment-box"><strong>Message:</strong> ${data.message}</div>` : ''}
+      ${data.comment ? `<div class="comment-box">"${escapeHtml(data.comment)}"</div>` : ''}
+      ${data.reason ? `<div class="comment-box"><strong>Reason:</strong> ${escapeHtml(data.reason)}</div>` : ''}
+      ${data.message ? `<div class="comment-box"><strong>Message:</strong> ${escapeHtml(data.message)}</div>` : ''}
 
       <div class="receipt-info">
         <h3>Receipt Details</h3>
         <p><strong>Receipt ID:</strong> ${data.receiptId}</p>
-        ${data.merchant ? `<p><strong>Merchant:</strong> ${data.merchant}</p>` : ''}
+        ${data.merchant ? `<p><strong>Merchant:</strong> ${escapeHtml(data.merchant)}</p>` : ''}
         <p><strong>Team:</strong> ${escapeHtml(data.teamName)}</p>
-        <p><strong>Action by:</strong> ${data.actorName}</p>
+        <p><strong>Action by:</strong> ${escapeHtml(data.actorName)}</p>
       </div>
 
       <a href="${data.actionUrl}" class="cta-button">${actionInfo.action}</a>
@@ -1084,13 +1084,13 @@ function generateReceiptProcessingEmailMalay(data: ReceiptProcessingEmailData): 
     <div class="content">
       <p>Hai ${escapeHtml(data.recipientName)},</p>
 
-      <p>${statusInfo.message}</p>
+      <p>${escapeHtml(statusInfo.message)}</p>
 
       <div class="receipt-info">
         <h3>Butiran Resit</h3>
         <p><strong>ID Resit:</strong> ${data.receiptId}</p>
-        ${data.merchant ? `<p><strong>Pedagang:</strong> ${data.merchant}</p>` : ''}
-        ${data.total ? `<p><strong>Jumlah:</strong> ${data.currency || 'MYR'} ${data.total}</p>` : ''}
+        ${data.merchant ? `<p><strong>Pedagang:</strong> ${escapeHtml(data.merchant)}</p>` : ''}
+        ${data.total ? `<p><strong>Jumlah:</strong> ${escapeHtml(data.currency || 'MYR')} ${data.total}</p>` : ''}
         ${data.teamName ? `<p><strong>Pasukan:</strong> ${escapeHtml(data.teamName)}</p>` : ''}
       </div>
 
@@ -1332,7 +1332,7 @@ export function generateBillingReminderEmail(data: BillingReminderEmailData): { 
         ${data.paymentMethodLast4 ? `
         <div class="billing-item">
           <span>Payment Method:</span>
-          <strong>${data.paymentMethodBrand || 'Card'} ending in ${data.paymentMethodLast4}</strong>
+          <strong>${escapeHtml(data.paymentMethodBrand || 'Card')} ending in ${data.paymentMethodLast4}</strong>
         </div>
         ` : ''}
       </div>
@@ -1340,7 +1340,7 @@ export function generateBillingReminderEmail(data: BillingReminderEmailData): { 
       ${data.paymentMethodLast4 ? `
       <div class="payment-method">
         <h4>💳 Payment Method</h4>
-        <p>Your subscription will be automatically charged to your ${data.paymentMethodBrand || 'card'} ending in <strong>${data.paymentMethodLast4}</strong>.</p>
+        <p>Your subscription will be automatically charged to your ${escapeHtml(data.paymentMethodBrand || 'card')} ending in <strong>${data.paymentMethodLast4}</strong>.</p>
       </div>
       ` : `
       <div class="alert">

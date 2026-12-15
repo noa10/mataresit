@@ -402,12 +402,7 @@ export class AlertEscalationManager {
           name,
           team_members (
             user_id,
-            role,
-            profiles (
-              id,
-              email,
-              full_name
-            )
+            role
           )
         `)
         .eq('id', alert.team_id)
