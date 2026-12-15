@@ -360,7 +360,7 @@ class MemberActivityNotificationService {
   private async getTeamMembers(teamId: string): Promise<any[]> {
     const { data, error } = await supabase
       .from('team_members')
-      .select('user_id, role, profiles(full_name, email)')
+      .select('user_id, role')
       .eq('team_id', teamId)
       .is('removal_scheduled_at', null);
 
@@ -378,7 +378,7 @@ class MemberActivityNotificationService {
   private async getTeamAdmins(teamId: string): Promise<any[]> {
     const { data, error } = await supabase
       .from('team_members')
-      .select('user_id, role, profiles(full_name, email)')
+      .select('user_id, role')
       .eq('team_id', teamId)
       .in('role', ['admin', 'owner'])
       .is('removal_scheduled_at', null);
@@ -397,7 +397,7 @@ class MemberActivityNotificationService {
   private async getTeamMember(teamId: string, userId: string): Promise<any | null> {
     const { data, error } = await supabase
       .from('team_members')
-      .select('user_id, role, profiles(full_name, email)')
+      .select('user_id, role')
       .eq('team_id', teamId)
       .eq('user_id', userId)
       .is('removal_scheduled_at', null)

@@ -288,7 +288,7 @@ export function generatePaymentConfirmationEmail(data: PaymentConfirmationEmailD
         ${data.paymentMethodLast4 ? `
         <div class="billing-item">
           <span>Payment Method:</span>
-          <strong>${data.paymentMethodBrand || 'Card'} ending in ${data.paymentMethodLast4}</strong>
+          <strong>${escapeHtml(data.paymentMethodBrand || 'Card')} ending in ${data.paymentMethodLast4}</strong>
         </div>
         ` : ''}
       </div>

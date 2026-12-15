@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { loadProfiles } from '@/services/profileName';
 import { Claim } from '@/types/claims';
 import { Receipt } from '@/types/receipt';
 
@@ -131,12 +132,7 @@ export async function getClaimsForReceipt(receiptId: string): Promise<Claim[]> {
   try {
     const { data: claims, error } = await supabase
       .from('claims')
-      .select(`
-        *,
-        claimant_name:claimant_id(full_name),
-        reviewer_name:reviewed_by(full_name),
-        approver_name:approved_by(full_name)
-      `)
+      .select('*')
       .not('attachments', 'is', null);
 
     if (error) {
@@ -163,7 +159,15 @@ export async function getClaimsForReceipt(receiptId: string): Promise<Claim[]> {
       }
     });
 
-    return matchingClaims;
+    const profiles = await loadProfiles(matchingClaims.flatMap(claim => [
+      claim.claimant_id, claim.reviewed_by, claim.approved_by,
+    ]));
+    return matchingClaims.map(claim => ({
+      ...claim,
+      claimant_name: profiles.get(claim.claimant_id)?.full_name,
+      reviewer_name: profiles.get(claim.reviewed_by)?.full_name,
+      approver_name: profiles.get(claim.approved_by)?.full_name,
+    }));
   } catch (error) {
     console.error('Error getting claims for receipt:', error);
     return [];

@@ -5,6 +5,7 @@
  */
 
 import { supabase } from '@/lib/supabase';
+import { loadProfiles } from '@/services/profileName';
 import { 
   AlertRule, 
   Alert, 
@@ -17,6 +18,15 @@ import {
   AlertSeverity,
   AlertStatus
 } from '@/types/alerting';
+
+async function attachAlertUsers(alerts: Alert[]): Promise<Alert[]> {
+  const profiles = await loadProfiles(alerts.flatMap(alert => [alert.acknowledged_by, alert.resolved_by]));
+  return alerts.map(alert => ({
+    ...alert,
+    acknowledged_by_user: profiles.get(alert.acknowledged_by),
+    resolved_by_user: profiles.get(alert.resolved_by),
+  }));
+}
 
 export class AlertingService {
   /**
@@ -163,9 +173,7 @@ export class AlertingService {
       .from('alerts')
       .select(`
         *,
-        alert_rule:alert_rules(*),
-        acknowledged_by_user:profiles!alerts_acknowledged_by_fkey(id, email, full_name),
-        resolved_by_user:profiles!alerts_resolved_by_fkey(id, email, full_name)
+        alert_rule:alert_rules(*)
       `);
 
     // Apply filters
@@ -227,7 +235,7 @@ export class AlertingService {
       throw new Error(`Failed to fetch alerts: ${error.message}`);
     }
 
-    return data || [];
+    return attachAlertUsers(data || []);
   }
 
   async getAlert(id: string): Promise<Alert | null> {
@@ -235,9 +243,7 @@ export class AlertingService {
       .from('alerts')
       .select(`
         *,
-        alert_rule:alert_rules(*),
-        acknowledged_by_user:profiles!alerts_acknowledged_by_fkey(id, email, full_name),
-        resolved_by_user:profiles!alerts_resolved_by_fkey(id, email, full_name)
+        alert_rule:alert_rules(*)
       `)
       .eq('id', id)
       .single();
@@ -247,7 +253,7 @@ export class AlertingService {
       throw new Error(`Failed to fetch alert: ${error.message}`);
     }
 
-    return data;
+    return data ? (await attachAlertUsers([data]))[0] : null;
   }
 
   async acknowledgeAlert(alertId: string): Promise<boolean> {
