@@ -175,7 +175,7 @@ export function useSearchRankingAnalytics(): UseSearchRankingAnalyticsReturn {
       const boostStats = new Map<string, { applications: number; improvements: number[] }>();
       const searchPatterns = { exactMatches: 0, semanticMatches: 0, crossLanguageMatches: 0, businessMatches: 0 };
       let totalResults = 0;
-      let qualityDistribution = { highQuality: 0, mediumQuality: 0, lowQuality: 0 };
+      const qualityDistribution = { highQuality: 0, mediumQuality: 0, lowQuality: 0 };
 
       recentSessions.forEach(session => {
         // Count search patterns

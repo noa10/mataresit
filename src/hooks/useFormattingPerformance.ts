@@ -44,7 +44,7 @@ export function useOptimizedParsing(content: string, options?: {
   } = options || {};
 
   const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);
-  const parseStartTime = useRef<number>(0);
+
 
   // Generate cache key
   const cacheKey = useMemo(() => {
@@ -55,7 +55,7 @@ export function useOptimizedParsing(content: string, options?: {
   // Memoized parsing with caching
   const parseResult = useMemo(() => {
     const startTime = performance.now();
-    parseStartTime.current = startTime;
+
 
     // Check cache first
     if (cacheKey && componentCache.has(cacheKey)) {
@@ -63,13 +63,9 @@ export function useOptimizedParsing(content: string, options?: {
       const now = Date.now();
       
       if (now - cached.timestamp < CACHE_TTL) {
-        if (performanceTracking) {
-          setMetrics({
-            ...cached.metrics,
-            parseTime: performance.now() - startTime // Cache hit time
-          });
-        }
         return {
+          startTime,
+          measured: { ...cached.metrics, parseTime: performance.now() - startTime },
           components: cached.components,
           cleanedContent: cached.cleanedContent,
           fromCache: true
@@ -109,28 +105,28 @@ export function useOptimizedParsing(content: string, options?: {
       });
     }
 
-    if (performanceTracking) {
-      setMetrics(newMetrics);
-    }
-
     return {
+      startTime,
+      measured: newMetrics,
       components: result.components,
       cleanedContent: result.cleanedContent,
       fromCache: false
     };
-  }, [content, cacheKey, enableCache, maxCacheSize, performanceTracking]);
+  }, [content, cacheKey, enableCache, maxCacheSize]);
 
-  // Update render time when component mounts/updates
   useEffect(() => {
-    if (performanceTracking && metrics) {
-      const renderTime = performance.now() - parseStartTime.current;
-      setMetrics(prev => prev ? { ...prev, renderTime } : null);
-    }
-  }, [parseResult, performanceTracking, metrics]);
+    if (!performanceTracking) return;
+    const frame = requestAnimationFrame(() => {
+      setMetrics({ ...parseResult.measured, renderTime: performance.now() - parseResult.startTime });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [parseResult, performanceTracking]);
 
   return {
-    ...parseResult,
-    metrics,
+    components: parseResult.components,
+    cleanedContent: parseResult.cleanedContent,
+    fromCache: parseResult.fromCache,
+    metrics: performanceTracking ? metrics : null,
     clearCache: useCallback(() => {
       if (cacheKey) {
         componentCache.delete(cacheKey);

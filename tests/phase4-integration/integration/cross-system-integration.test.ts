@@ -20,7 +20,7 @@ describe('Cross-System Integration Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let testSessions: any[] = [];
+  const testSessions: any[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('cross-system-test@example.com');

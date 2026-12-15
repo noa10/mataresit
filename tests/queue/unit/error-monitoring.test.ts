@@ -96,40 +96,38 @@ class MockErrorMonitoringService {
     }
   }
 
-  performHealthCheck(component: string, checkFunction: () => Promise<any>): Promise<any> {
-    return new Promise(async (resolve, reject) => {
-      const startTime = Date.now();
-      
-      try {
-        const result = await checkFunction();
-        const duration = Date.now() - startTime;
-        
-        const healthStatus = {
-          component,
-          status: 'healthy',
-          duration,
-          timestamp: new Date().toISOString(),
-          result
-        };
+  async performHealthCheck(component: string, checkFunction: () => Promise<any>): Promise<any> {
+    const startTime = Date.now();
 
-        this.healthChecks.set(component, healthStatus);
-        resolve(healthStatus);
-      } catch (error) {
-        const duration = Date.now() - startTime;
-        
-        const healthStatus = {
-          component,
-          status: 'unhealthy',
-          duration,
-          timestamp: new Date().toISOString(),
-          error: error.message
-        };
+    try {
+      const result = await checkFunction();
+      const duration = Date.now() - startTime;
 
-        this.healthChecks.set(component, healthStatus);
-        this.logError(error, { component, healthCheck: true });
-        reject(healthStatus);
-      }
-    });
+      const healthStatus = {
+        component,
+        status: 'healthy',
+        duration,
+        timestamp: new Date().toISOString(),
+        result
+      };
+
+      this.healthChecks.set(component, healthStatus);
+      return healthStatus;
+    } catch (error) {
+      const duration = Date.now() - startTime;
+
+      const healthStatus = {
+        component,
+        status: 'unhealthy',
+        duration,
+        timestamp: new Date().toISOString(),
+        error: error.message
+      };
+
+      this.healthChecks.set(component, healthStatus);
+      this.logError(error, { component, healthCheck: true });
+      throw healthStatus;
+    }
   }
 
   getHealthStatus(component?: string): any {

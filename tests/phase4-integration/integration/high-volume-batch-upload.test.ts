@@ -30,9 +30,9 @@ describe('High-Volume Batch Upload Integration Tests', () => {
   setupTestSuite('High-Volume Batch Upload');
   setupTest();
 
-  let testUsers: any[] = [];
-  let testTeams: any[] = [];
-  let testSessions: any[] = [];
+  const testUsers: any[] = [];
+  const testTeams: any[] = [];
+  const testSessions: any[] = [];
 
   beforeAll(async () => {
     const testState = getTestState();

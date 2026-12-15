@@ -107,7 +107,7 @@ global.WebSocket = WebSocketMock as any;
 // Functional in-memory storage so tests that persist state (search chat
 // history, drafts) behave like the browser under the full vitest config too.
 const createMemoryStorage = (): Storage => {
-  let store = new Map<string, string>();
+  const store = new Map<string, string>();
 
   return {
     get length() {

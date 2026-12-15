@@ -206,7 +206,7 @@ export function EnhancedMemberTable({
   const basicFilteredMembers = useMemo(() => {
     if (useAdvancedSearch) return enhancedMembers;
 
-    let filtered = enhancedMembers.filter(member => {
+    const filtered = enhancedMembers.filter(member => {
       // Search filter
       const searchMatch = searchQuery === '' ||
         `${member.first_name} ${member.last_name}`.toLowerCase().includes(searchQuery.toLowerCase()) ||

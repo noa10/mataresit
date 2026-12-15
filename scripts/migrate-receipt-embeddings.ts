@@ -170,7 +170,7 @@ async function processBatch(receipts: any[], batchNumber: number, options: Migra
   const batchStartTime = Date.now();
   let successful = 0;
   let failed = 0;
-  let skipped = 0;
+  const skipped = 0;
   const errors: string[] = [];
   
   for (let i = 0; i < receipts.length; i++) {
@@ -266,7 +266,7 @@ async function runMigration(options: MigrationOptions): Promise<MigrationResult>
     
     console.log(`📦 Processing ${batches.length} batches`);
     
-    let totalResult: MigrationResult = {
+    const totalResult: MigrationResult = {
       totalProcessed: 0,
       successful: 0,
       failed: 0,

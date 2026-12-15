@@ -16,7 +16,7 @@ describe('Single Upload Performance Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let performanceResults: any[] = [];
+  const performanceResults: any[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('single-upload-perf-test@example.com');

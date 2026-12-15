@@ -84,7 +84,7 @@ export function TeamActivityDashboard({ teamId, className }: TeamActivityDashboa
         )
       ]);
 
-      let stats: ActivityStats = {
+      const stats: ActivityStats = {
         totalActivities: 0,
         activeMembers: 0,
         recentNotifications: 0,

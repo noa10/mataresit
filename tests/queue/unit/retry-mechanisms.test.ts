@@ -487,7 +487,7 @@ describe('Retry Mechanisms and Recovery Tests', () => {
 
     it('should implement progressive retry delays', async () => {
       const progressiveDelays = [1000, 5000, 15000, 30000];
-      let delayIndex = 0;
+      const delayIndex = 0;
 
       const progressiveRetryManager = new RetryManager({
         ...RETRY_CONFIG,

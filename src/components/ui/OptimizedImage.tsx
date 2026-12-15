@@ -98,39 +98,40 @@ function ImageError({
 /**
  * Optimized Image Component with lazy loading, skeleton states, and error handling
  */
-export const OptimizedImage = React.forwardRef<HTMLImageElement, OptimizedImageProps>(({
-  src,
-  alt,
-  lazy = true,
-  optimization = {},
-  showSkeleton = true,
-  showErrorState = true,
-  placeholder = '/placeholder.svg',
-  enableBlurUp = true,
-  containerClassName,
-  skeletonClassName,
-  errorClassName,
-  preloadDistance = '200px',
-  enableRetry = true,
-  className,
-  ...props
-}, forwardedRef) => {
-  // Use appropriate hook based on lazy loading preference
-  const imageHook = lazy 
-    ? useLazyImage(src, {
-        optimization,
-        placeholder,
-        enableBlurUp,
-        preloadDistance,
-        enableRetry
-      })
-    : useOptimizedImage(src, {
-        optimization,
-        placeholder,
-        enableBlurUp,
-        enableRetry
-      });
+const LazyImage = React.forwardRef<HTMLImageElement, OptimizedImageProps>((props, ref) => {
+  const { src, optimization, placeholder, enableBlurUp = true, preloadDistance, enableRetry } = props;
+  const image = useLazyImage(src, { optimization, placeholder, enableBlurUp, preloadDistance, enableRetry });
+  return <ImageView options={props} forwardedRef={ref} imageHook={image} />;
+});
 
+const EagerImage = React.forwardRef<HTMLImageElement, OptimizedImageProps>((props, ref) => {
+  const { src, optimization, placeholder, enableBlurUp = true, enableRetry } = props;
+  const image = useOptimizedImage(src, { optimization, placeholder, enableBlurUp, enableRetry });
+  return <ImageView options={props} forwardedRef={ref} imageHook={image} />;
+});
+
+function ImageView({ options, forwardedRef, imageHook }: {
+  options: OptimizedImageProps;
+  forwardedRef: React.ForwardedRef<HTMLImageElement>;
+  imageHook: ReturnType<typeof useOptimizedImage>;
+}) {
+  const {
+    src,
+    alt,
+    lazy = true,
+    optimization = {},
+    showSkeleton = true,
+    showErrorState = true,
+    placeholder = '/placeholder.svg',
+    enableBlurUp = true,
+    containerClassName,
+    skeletonClassName,
+    errorClassName,
+    preloadDistance = '200px',
+    enableRetry = true,
+    className,
+    ...props
+  } = options;
   const {
     src: imageSrc,
     isLoading,
@@ -184,6 +185,11 @@ export const OptimizedImage = React.forwardRef<HTMLImageElement, OptimizedImageP
       />
     </div>
   );
+}
+
+export const OptimizedImage = React.forwardRef<HTMLImageElement, OptimizedImageProps>((props, ref) => {
+  const ImageLoader = props.lazy === false ? EagerImage : LazyImage;
+  return <ImageLoader {...props} ref={ref} />;
 });
 
 OptimizedImage.displayName = 'OptimizedImage';

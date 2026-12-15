@@ -70,7 +70,7 @@ describe('Stress Testing Scenarios', () => {
       console.log(`✅ Stress Response Time: ${avgResponseTime.toFixed(0)}ms (target: <${validation.maxResponseTime}ms)`);
       
       // System should show graceful degradation
-      const gracefulDegradation = this.validateGracefulDegradation(results.systemHealth);
+      const gracefulDegradation = validateGracefulDegradation(results.systemHealth);
       expect(gracefulDegradation.detected).toBe(validation.gracefulDegradation);
       
       console.log(`✅ Graceful Degradation: ${gracefulDegradation.detected ? 'Detected' : 'Not Required'}`);
@@ -116,7 +116,7 @@ describe('Stress Testing Scenarios', () => {
       const results = await loadTestRunner.runLoadTest(exhaustionConfig);
       
       // Validate recovery
-      const recoveryMetrics = this.analyzeRecoveryPattern(results.systemHealth);
+      const recoveryMetrics = analyzeRecoveryPattern(results.systemHealth);
       
       // System should show degradation during exhaustion
       expect(recoveryMetrics.degradationDetected).toBe(true);
@@ -144,7 +144,7 @@ describe('Stress Testing Scenarios', () => {
       
       // Validate spike handling
       const validation = LOAD_TEST_VALIDATION.spikeTest;
-      const spikeMetrics = this.analyzeSpikeResponse(results.systemHealth);
+      const spikeMetrics = analyzeSpikeResponse(results.systemHealth);
       
       // System should handle spike reasonably
       expect(results.throughput).toBeGreaterThan(validation.minThroughput);
@@ -175,7 +175,7 @@ describe('Stress Testing Scenarios', () => {
       
       // Validate endurance test results
       const validation = LOAD_TEST_VALIDATION.enduranceTest;
-      const enduranceMetrics = this.analyzeEnduranceMetrics(results.systemHealth);
+      const enduranceMetrics = analyzeEnduranceMetrics(results.systemHealth);
       
       // Performance should remain stable
       expect(results.throughput).toBeGreaterThan(validation.minThroughput);
@@ -217,7 +217,7 @@ describe('Stress Testing Scenarios', () => {
       const results = await loadTestRunner.runLoadTest(memoryTestConfig);
       
       // Analyze memory patterns
-      const memoryAnalysis = this.analyzeMemoryPatterns(results.systemHealth);
+      const memoryAnalysis = analyzeMemoryPatterns(results.systemHealth);
       
       // Memory should not grow linearly
       expect(memoryAnalysis.linearGrowthDetected).toBe(false);
@@ -278,7 +278,7 @@ describe('Stress Testing Scenarios', () => {
       const results = await loadTestRunner.runLoadTest(cascadingConfig);
       
       // Validate cascading failure handling
-      const cascadingMetrics = this.analyzeCascadingFailures(results.systemHealth);
+      const cascadingMetrics = analyzeCascadingFailures(results.systemHealth);
       
       // System should survive cascading failures
       expect(results.totalRequests).toBeGreaterThan(500);
@@ -298,7 +298,7 @@ describe('Stress Testing Scenarios', () => {
   });
 
   // Helper methods for stress test analysis
-  private validateGracefulDegradation(healthSnapshots: any[]): { detected: boolean; stages: string[] } {
+  function validateGracefulDegradation(healthSnapshots: any[]): { detected: boolean; stages: string[] } {
     const stages: string[] = [];
     let degradationDetected = false;
     
@@ -326,7 +326,7 @@ describe('Stress Testing Scenarios', () => {
     return { detected: degradationDetected, stages };
   }
 
-  private analyzeRecoveryPattern(healthSnapshots: any[]): any {
+  function analyzeRecoveryPattern(healthSnapshots: any[]): any {
     const midPoint = Math.floor(healthSnapshots.length / 2);
     const firstHalf = healthSnapshots.slice(0, midPoint);
     const secondHalf = healthSnapshots.slice(midPoint);
@@ -358,7 +358,7 @@ describe('Stress Testing Scenarios', () => {
     };
   }
 
-  private analyzeSpikeResponse(healthSnapshots: any[]): any {
+  function analyzeSpikeResponse(healthSnapshots: any[]): any {
     const peakResponseTime = Math.max(...healthSnapshots.map(h => h.avgResponseTime));
     const peakIndex = healthSnapshots.findIndex(h => h.avgResponseTime === peakResponseTime);
     
@@ -373,7 +373,7 @@ describe('Stress Testing Scenarios', () => {
     
     // Check post-spike stability
     const postSpikeSnapshots = healthSnapshots.slice(-5); // Last 5 snapshots
-    const postSpikeVariability = this.calculateVariability(postSpikeSnapshots.map(h => h.avgResponseTime));
+    const postSpikeVariability = calculateVariability(postSpikeSnapshots.map(h => h.avgResponseTime));
     
     return {
       peakResponseTime,
@@ -382,7 +382,7 @@ describe('Stress Testing Scenarios', () => {
     };
   }
 
-  private analyzeEnduranceMetrics(healthSnapshots: any[]): any {
+  function analyzeEnduranceMetrics(healthSnapshots: any[]): any {
     const firstQuarter = healthSnapshots.slice(0, Math.floor(healthSnapshots.length / 4));
     const lastQuarter = healthSnapshots.slice(-Math.floor(healthSnapshots.length / 4));
     
@@ -398,19 +398,19 @@ describe('Stress Testing Scenarios', () => {
     };
   }
 
-  private analyzeMemoryPatterns(healthSnapshots: any[]): any {
+  function analyzeMemoryPatterns(healthSnapshots: any[]): any {
     const memoryValues = healthSnapshots.map(h => h.memoryUsage);
     
     // Check for linear growth
-    const linearTrend = this.calculateLinearTrend(memoryValues);
+    const linearTrend = calculateLinearTrend(memoryValues);
     const linearGrowthDetected = linearTrend > 0.001; // Significant positive trend
     
     // Check for GC pattern (sawtooth)
-    const gcPatternDetected = this.detectSawtoothPattern(memoryValues);
+    const gcPatternDetected = detectSawtoothPattern(memoryValues);
     
     // Check for stabilization
     const lastQuarter = memoryValues.slice(-Math.floor(memoryValues.length / 4));
-    const memoryVariability = this.calculateVariability(lastQuarter);
+    const memoryVariability = calculateVariability(lastQuarter);
     const memoryStabilized = memoryVariability < 0.1; // 10% variation
     
     return {
@@ -421,7 +421,7 @@ describe('Stress Testing Scenarios', () => {
     };
   }
 
-  private analyzeCascadingFailures(healthSnapshots: any[]): any {
+  function analyzeCascadingFailures(healthSnapshots: any[]): any {
     const errorRates = healthSnapshots.map(h => h.errorRate);
     const responseTimes = healthSnapshots.map(h => h.avgResponseTime);
     
@@ -448,13 +448,13 @@ describe('Stress Testing Scenarios', () => {
     };
   }
 
-  private calculateVariability(values: number[]): number {
+  function calculateVariability(values: number[]): number {
     const mean = values.reduce((sum, val) => sum + val, 0) / values.length;
     const variance = values.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / values.length;
     return Math.sqrt(variance) / mean; // Coefficient of variation
   }
 
-  private calculateLinearTrend(values: number[]): number {
+  function calculateLinearTrend(values: number[]): number {
     const n = values.length;
     const sumX = (n * (n - 1)) / 2;
     const sumY = values.reduce((sum, val) => sum + val, 0);
@@ -464,7 +464,7 @@ describe('Stress Testing Scenarios', () => {
     return (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
   }
 
-  private detectSawtoothPattern(values: number[]): boolean {
+  function detectSawtoothPattern(values: number[]): boolean {
     let peaks = 0;
     let valleys = 0;
     

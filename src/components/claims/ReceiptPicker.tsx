@@ -72,7 +72,7 @@ export function ReceiptPicker({
       usageMap.set(usage.receiptId, usage);
     });
 
-    let filtered = receipts.filter((receipt) => {
+    const filtered = receipts.filter((receipt) => {
       // Exclude receipts that are already used in other claims
       if (excludeReceiptIds.includes(receipt.id)) {
         return false;

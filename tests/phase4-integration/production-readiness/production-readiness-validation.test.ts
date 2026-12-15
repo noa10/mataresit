@@ -18,7 +18,7 @@ describe('Production Readiness Validation Tests', () => {
   let validator: ProductionReadinessValidator;
   let testUser: any;
   let testTeam: any;
-  let testResults: any = {};
+  const testResults: any = {};
 
   beforeAll(async () => {
     const { user } = await createTestUser('prod-readiness-test@example.com');

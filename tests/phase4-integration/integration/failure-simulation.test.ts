@@ -16,7 +16,7 @@ describe('Comprehensive Failure Simulation Tests', () => {
 
   let testUser: any;
   let testTeam: any;
-  let testSessions: any[] = [];
+  const testSessions: any[] = [];
 
   beforeAll(async () => {
     const { user } = await createTestUser('failure-simulation-test@example.com');
