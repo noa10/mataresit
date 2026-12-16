@@ -404,6 +404,25 @@ describe("ReceiptViewer processing state behavior", () => {
     );
   });
 
+  it("saves an immediate merchant edit without replacing unchanged items", async () => {
+    const user = userEvent.setup();
+    renderViewer({
+      ...baseReceipt,
+      processing_status: "complete",
+      merchant: "Test merchant",
+      lineItems: [{ description: "Tea", amount: 3 }],
+    });
+    const merchant = screen.getByDisplayValue("Test merchant");
+    await user.type(merchant, " updated");
+    await user.click(screen.getByRole("button", { name: /Save Changes/i }));
+    expect(mocks.saveReceipt).toHaveBeenCalledWith(
+      "receipt-1",
+      expect.objectContaining({ merchant: "Test merchant updated" }),
+      undefined,
+      expect.any(Object)
+    );
+  });
+
   it("includes tax-claimable state in background save payloads", async () => {
     const user = userEvent.setup();
     renderViewer({ ...baseReceipt, processing_status: "complete" });
@@ -418,7 +437,7 @@ describe("ReceiptViewer processing state behavior", () => {
       expect(mocks.saveReceipt).toHaveBeenCalledWith(
         "receipt-1",
         expect.objectContaining({ is_business_expense: true }),
-        expect.any(Array),
+        undefined,
         expect.any(Object)
       );
     });
@@ -442,7 +461,7 @@ describe("ReceiptViewer processing state behavior", () => {
       expect(mocks.updateReceiptWithLineItems).toHaveBeenCalledWith(
         "receipt-1",
         expect.objectContaining({ is_business_expense: true }),
-        expect.any(Array)
+        undefined
       );
     });
   });

@@ -895,13 +895,19 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
     setImageError(false);
   }, [receipt.image_url]);
 
-  // Background save function - non-blocking
+  // The service replaces every row when given an array. Omit unchanged items
+  // so a receipt-only edit preserves item IDs and produces no item history.
+  const originalItems = receipt.lineItems ?? [];
+  const currentItems = editedReceipt.lineItems ?? [];
+  const itemsChanged = currentItems.length !== originalItems.length || currentItems.some((item, index) => {
+    const original = originalItems[index];
+    return (item.description ?? '') !== (original.description ?? '') ||
+      Number(item.amount) !== Number(original.amount);
+  });
+
   const performBackgroundSave = () => {
-    // Format the date properly if it's a string
-    let formattedDate = editedReceipt.date;
-    if (typeof formattedDate === 'string' && formattedDate.includes('T')) {
-      formattedDate = formattedDate.split('T')[0];
-    }
+    // Save the visible form even when the 500 ms preview debounce is pending.
+    const formattedDate = inputValues.date.split('T')[0];
 
     // Ensure line items are properly formatted
     const formattedLineItems = editedReceipt.lineItems?.map(item => ({
@@ -911,16 +917,11 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
 
     // Prepare the receipt data for background save
     const receiptDataForUpdate = {
-      merchant: editedReceipt.merchant,
+      ...inputValues,
       date: formattedDate,
-      total: typeof editedReceipt.total === 'number' ? editedReceipt.total : parseFloat(editedReceipt.total) || 0,
-      tax: typeof editedReceipt.tax === 'number' ? editedReceipt.tax : parseFloat(editedReceipt.tax) || 0,
-      currency: editedReceipt.currency,
-      payment_method: editedReceipt.payment_method,
-      predicted_category: editedReceipt.predicted_category,
-      custom_category_id: editedReceipt.custom_category_id,
-      paid_by_id: editedReceipt.paid_by_id,
-      is_business_expense: editedReceipt.is_business_expense,
+      total: Number(inputValues.total) || 0,
+      tax: Number(inputValues.tax) || 0,
+      currency: normalizeCurrencyCode(inputValues.currency, 'MYR'),
       status: "reviewed" as const,
     };
 
@@ -937,7 +938,7 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
     return saveReceipt(
       receipt.id,
       receiptDataForUpdate,
-      formattedLineItems,
+      itemsChanged ? formattedLineItems : undefined,
       {
         maxRetries: 3,
         onSuccess: (result) => {
@@ -946,7 +947,7 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
             ...receipt,
             ...receiptDataForUpdate,
             updated_at: new Date().toISOString(),
-            lineItems: formattedLineItems
+            lineItems: itemsChanged ? formattedLineItems : receipt.lineItems
           };
 
           setEditedReceipt(updatedReceipt);
@@ -1109,30 +1110,30 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
     if (import.meta.env.DEV) {
       console.log("Saving receipt details:", {
         id: receipt.id,
-        merchant: editedReceipt.merchant,
-        date: editedReceipt.date,
-        total: editedReceipt.total,
-        tax: editedReceipt.tax,
-        currency: editedReceipt.currency,
-        payment_method: editedReceipt.payment_method,
-        predicted_category: editedReceipt.predicted_category,
-        is_business_expense: editedReceipt.is_business_expense,
+        merchant: inputValues.merchant,
+        date: inputValues.date,
+        total: inputValues.total,
+        tax: inputValues.tax,
+        currency: inputValues.currency,
+        payment_method: inputValues.payment_method,
+        predicted_category: inputValues.predicted_category,
+        is_business_expense: inputValues.is_business_expense,
         lineItems: editedReceipt.lineItems
       });
     }
 
     // Validate required fields before saving
-    if (!editedReceipt.merchant) {
+    if (!inputValues.merchant) {
       toast.error("Please enter a merchant name");
       return;
     }
 
-    if (!editedReceipt.date) {
+    if (!inputValues.date) {
       toast.error("Please enter a date");
       return;
     }
 
-    if (editedReceipt.total === undefined || editedReceipt.total === null) {
+    if (inputValues.total === undefined || inputValues.total === null) {
       toast.error("Please enter a total amount");
       return;
     }
@@ -1512,7 +1513,7 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
       })) || [];
 
       // Save everything
-      await updateReceiptWithLineItems(receipt.id, updateData, formattedLineItems);
+      await updateReceiptWithLineItems(receipt.id, updateData, itemsChanged ? formattedLineItems : undefined);
 
       // Success feedback
       toast.success("Receipt marked as fixed", { id: "mark-fixed" });
@@ -1527,7 +1528,7 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
         onUpdate({
           ...receipt,
           ...updateData,
-          lineItems: formattedLineItems
+          lineItems: itemsChanged ? formattedLineItems : receipt.lineItems
         } as ReceiptWithDetails);
       }
 
