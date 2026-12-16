@@ -65,6 +65,19 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_edit_history: {
+        Row: {
+          id: number
+          receipt_id: string
+          team_id: string
+          actor_id: string
+          recorded_at: string
+          changes: Json
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       line_items: {
         Row: {
           amount: number

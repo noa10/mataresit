@@ -8,6 +8,8 @@ type ReceiptWithCategoryName = Receipt & {
   custom_categories?: { name?: string | null } | null;
 };
 
+const currencyCode = (value?: string | null) => value?.trim().toUpperCase() || '';
+
 const resolveCategoryLabel = (receipt: Receipt): string => {
   const receiptWithCategory = receipt as ReceiptWithCategoryName;
   const customCategoryName = receiptWithCategory.custom_category?.name || receiptWithCategory.custom_categories?.name;
@@ -28,7 +30,7 @@ export const exportToExcel = (receipts: Receipt[], filters?: ExportFilters, paye
     'Date': receipt.date,
     'Merchant': receipt.merchant,
     'Total': receipt.total,
-    'Currency': receipt.currency,
+    'Currency': currencyCode(receipt.currency),
     'Tax': receipt.tax || '',
     'Payment Method': receipt.payment_method,
     'Payer': receipt.paid_by_id ? (payerNameMap?.[receipt.paid_by_id] ?? 'Unknown') : '',
@@ -97,6 +99,11 @@ export const exportToExcel = (receipts: Receipt[], filters?: ExportFilters, paye
   // Add summary information in a separate sheet
   const summaryData = generateSummaryData(receipts, filters);
   const summaryWorksheet = XLSX.utils.json_to_sheet(summaryData);
+  summaryData.forEach(({ Metric, Value }, index) => {
+    if (Metric.startsWith('Total (') && typeof Value === 'number') {
+      summaryWorksheet[XLSX.utils.encode_cell({ r: index + 1, c: 1 })].z = '#,##0.00';
+    }
+  });
   
   // Add worksheets to workbook
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Receipts');
@@ -116,8 +123,13 @@ export const exportToExcel = (receipts: Receipt[], filters?: ExportFilters, paye
  */
 const generateSummaryData = (receipts: Receipt[], filters?: ExportFilters) => {
   const totalReceipts = receipts.length;
-  const totalAmount = receipts.reduce((sum, receipt) => sum + receipt.total, 0);
-  const currencies = [...new Set(receipts.map(r => r.currency))];
+  const totalsInCents = new Map<string, number>();
+  for (const receipt of receipts) {
+    const code = currencyCode(receipt.currency);
+    const cents = Math.sign(receipt.total) * Math.round(Math.abs(receipt.total) * 100);
+    totalsInCents.set(code, (totalsInCents.get(code) ?? 0) + cents);
+  }
+  const currencies = Array.from(totalsInCents.keys()).filter(Boolean).sort();
   const statusCounts = receipts.reduce((acc, receipt) => {
     acc[receipt.status] = (acc[receipt.status] || 0) + 1;
     return acc;
@@ -131,9 +143,15 @@ const generateSummaryData = (receipts: Receipt[], filters?: ExportFilters) => {
 
   const summary = [
     { Metric: 'Total Receipts', Value: totalReceipts },
-    { Metric: 'Total Amount', Value: totalAmount.toFixed(2) },
+    ...currencies.map(code => ({
+      Metric: `Total (${code})`, Value: totalsInCents.get(code)! / 100,
+    })),
+    ...(totalsInCents.has('') ? [{
+      Metric: 'Total (Unspecified currency)', Value: totalsInCents.get('')! / 100,
+    }] : []),
     { Metric: 'Currencies', Value: currencies.join(', ') },
     { Metric: 'Export Date', Value: format(new Date(), 'yyyy-MM-dd HH:mm:ss') },
+    ...(filters ? [{ Metric: 'Applied Filters', Value: formatFiltersForSummary(filters) }] : []),
     { Metric: '', Value: '' }, // Empty row
     { Metric: 'Status Breakdown', Value: '' },
     ...Object.entries(statusCounts).map(([status, count]) => ({
@@ -145,10 +163,6 @@ const generateSummaryData = (receipts: Receipt[], filters?: ExportFilters) => {
       Metric: `  ${category}`, Value: count
     }))
   ];
-
-  if (filters) {
-    summary.splice(4, 0, { Metric: 'Applied Filters', Value: formatFiltersForSummary(filters) });
-  }
 
   return summary;
 };

@@ -434,6 +434,7 @@
       "noTeamTitle": "No team selected",
       "noTeamLede": "Switch to a team to manage claims.",
       "noMatch": "No claims in this view",
+      "loadError": "Couldn’t load claims. Please try again.",
       "noMatchLede": "Try another status filter.",
       "statuses": {
         "draft": "Draft",

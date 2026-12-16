@@ -110,6 +110,7 @@ export function NotificationCenter({ teamId, className }: NotificationCenterProp
         <Button
           variant="ghost"
           size="sm"
+          aria-label={t('notifications.title')}
           className={cn("relative", className)}
         >
           <Bell className="h-5 w-5" />
