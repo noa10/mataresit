@@ -334,7 +334,7 @@ export default function ClaimsManagement() {
               </div>
             ) : isError ? (
               <div className="border-t border-ledger-line px-[18px] py-10 text-center">
-                <p className="text-sm text-ledger-muted">{t("workspace.claims.noMatchLede")}</p>
+                <p role="alert" className="text-sm text-ledger-muted">{t("workspace.claims.loadError")}</p>
                 <Button variant="accent-outline" size="app" className="mt-3" onClick={() => refetch()}>
                   {t("workspace.claims.retry")}
                 </Button>

@@ -434,6 +434,7 @@
       "noTeamTitle": "Tiada pasukan dipilih",
       "noTeamLede": "Tukar kepada pasukan untuk mengurus tuntutan.",
       "noMatch": "Tiada tuntutan dalam paparan ini",
+      "loadError": "Tuntutan tidak dapat dimuatkan. Sila cuba lagi.",
       "noMatchLede": "Cuba penapis status lain.",
       "statuses": {
         "draft": "Draf",

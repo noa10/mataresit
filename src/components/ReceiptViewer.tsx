@@ -2605,7 +2605,9 @@ export default function ReceiptViewer({ receipt, onDelete, onUpdate, onDirtyChan
       )}
 
       <ReceiptHistoryModal
+        key={receipt.id}
         receiptId={receipt.id}
+        receiptTeamId={receipt.team_id}
         processingLogs={processLogs}
         open={isHistoryModalOpen}
         onOpenChange={setIsHistoryModalOpen}

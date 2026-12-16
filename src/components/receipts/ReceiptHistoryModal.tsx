@@ -13,9 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Correction, ProcessingLog } from '@/types/receipt';
 import { fetchCorrections } from '@/services/receiptService';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTeam } from '@/contexts/TeamContext';
+import { ReceiptEditHistory } from '@/components/receipts/ReceiptEditHistory';
 
 interface ReceiptHistoryModalProps {
   receiptId: string;
+  receiptTeamId?: string | null;
   processingLogs: ProcessingLog[]; // Pass existing logs if available
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,31 +27,31 @@ interface ReceiptHistoryModalProps {
 
 export const ReceiptHistoryModal: React.FC<ReceiptHistoryModalProps> = ({
   receiptId,
+  receiptTeamId,
   processingLogs,
   open,
   onOpenChange,
 }) => {
+  const { user } = useAuth();
+  const { currentTeam, hasPermission } = useTeam();
+  const historyTeam = open && user && receiptTeamId && currentTeam?.id === receiptTeamId &&
+    hasPermission('view_receipts') ? receiptTeamId : null;
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open && receiptId) {
-      setIsLoading(true);
-      setError(null);
-      fetchCorrections(receiptId)
-        .then(data => {
-          setCorrections(data);
-        })
-        .catch(err => {
-          console.error("Failed to fetch corrections:", err);
-          setError("Failed to load correction history.");
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
-  }, [open, receiptId]);
+    if (!open || !receiptId || !user?.id) return;
+    let current = true;
+    setCorrections([]);
+    setIsLoading(true);
+    setError(null);
+    fetchCorrections(receiptId)
+      .then(data => { if (current) setCorrections(data); })
+      .catch(() => { if (current) setError("Failed to load correction history."); })
+      .finally(() => { if (current) setIsLoading(false); });
+    return () => { current = false; };
+  }, [open, receiptId, user?.id]);
 
   // Combine and sort logs and corrections by date
   const combinedHistory = [...processingLogs, ...corrections]
@@ -59,10 +63,15 @@ export const ReceiptHistoryModal: React.FC<ReceiptHistoryModalProps> = ({
         <DialogHeader>
           <DialogTitle>Receipt History</DialogTitle>
           <DialogDescription>
-            View the processing logs and manual corrections made to this receipt.
+            View processing logs, manual corrections, and team edits where available.
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto p-4 space-y-4">
+          {historyTeam && <ReceiptEditHistory
+            key={JSON.stringify([user?.id, historyTeam, receiptId])}
+            receiptId={receiptId}
+            teamId={historyTeam}
+          />}
           {isLoading && (
             <div className="flex justify-center items-center p-4">
               <Loader2 className="h-6 w-6 animate-spin" />
@@ -71,7 +80,7 @@ export const ReceiptHistoryModal: React.FC<ReceiptHistoryModalProps> = ({
           )}
           {error && <p className="text-red-500 text-center">{error}</p>}
           {!isLoading && !error && combinedHistory.length === 0 && (
-            <p className="text-muted-foreground text-center">No history available for this receipt.</p>
+            <p className="text-muted-foreground text-center">No processing logs or manual corrections available.</p>
           )}
           {!isLoading && !error && combinedHistory.length > 0 && (
             <ul className="space-y-4">
