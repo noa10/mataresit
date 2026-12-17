@@ -474,11 +474,6 @@
       "count": 1
     }
   },
-  "src/components/claims/ClaimDetailsDialog.tsx": {
-    "react-hooks/immutability": {
-      "count": 2
-    }
-  },
   "src/components/claims/ClaimsList.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1

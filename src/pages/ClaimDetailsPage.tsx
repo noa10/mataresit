@@ -406,11 +406,7 @@ export default function ClaimDetailsPage() {
                     <p className="text-sm text-muted-foreground">{t('create.loading.receipts')}</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {attachedReceipts.map((receipt) => (
-                      <ReceiptPreview key={receipt.id} receipt={receipt} />
-                    ))}
-                  </div>
+                  <ReceiptPreview receipts={attachedReceipts} showRemoveButton={false} />
                 )}
               </CardContent>
             </Card>
