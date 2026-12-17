@@ -1690,14 +1690,6 @@
       "count": 2
     }
   },
-  "src/pages/ClaimDetailsPage.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    }
-  },
   "src/pages/ComponentFixTestPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2

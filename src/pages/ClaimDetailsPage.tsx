@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -8,12 +10,10 @@ import { useTeam } from '@/contexts/TeamContext';
 import { claimService } from '@/services/claimService';
 import {
   Claim,
-  ClaimAuditTrail,
   CLAIM_STATUS_COLORS,
   CLAIM_PRIORITY_COLORS,
 } from '@/types/claims';
 import { cn } from '@/lib/utils';
-import { Receipt } from '@/types/receipt';
 import { getReceiptIdFromAttachment } from '@/services/receiptClaimService';
 import { fetchReceiptsByIds } from '@/services/receiptService';
 import { ReceiptPreview } from '@/components/claims/ReceiptPreview';
@@ -63,91 +63,44 @@ export default function ClaimDetailsPage() {
     return known[comment] ?? comment;
   };
 
-  const [claim, setClaim] = useState<Claim | null>(null);
-  const [auditTrail, setAuditTrail] = useState<ClaimAuditTrail[]>([]);
-  const [attachedReceipts, setAttachedReceipts] = useState<Receipt[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [receiptsLoading, setReceiptsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const scope = ['claim-page', user?.id, currentTeam?.id, claimId];
+  const { data: claim, error: loadError, isPending: loading, refetch } = useQuery({
+    queryKey: scope,
+    enabled: Boolean(user && claimId),
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const data = await claimService.getClaim(claimId!);
+      if (!data) throw new Error('errors.claimNotFound');
+      if (currentTeam && data.team_id !== currentTeam.id) throw new Error('errors.differentTeam');
+      if (!await claimService.canUserPerformAction(claimId!, 'view')) {
+        throw new Error('errors.insufficientPermissions');
+      }
+      return data;
+    },
+  });
+  const error = loadError?.message;
+  const { data: auditTrail = [], refetch: refreshHistory, isError: historyFailed } = useQuery({
+    queryKey: [...scope, 'history'],
+    queryFn: () => claimService.getClaimAuditTrail(claimId!),
+    enabled: Boolean(claim && !error),
+    gcTime: 0,
+  });
+  const receiptIds = (claim?.attachments ?? []).map(getReceiptIdFromAttachment)
+    .filter((id): id is string => id !== null);
+  const { data: attachedReceipts = [], isLoading: receiptsLoading, isError: receiptsFailed } = useQuery({
+    queryKey: [...scope, 'receipts', receiptIds],
+    queryFn: () => fetchReceiptsByIds(receiptIds, { currentTeam: { id: claim!.team_id } }),
+    enabled: !error && receiptIds.length > 0,
+    gcTime: 0,
+  });
 
   // Dialog states
   const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
   const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [submissionDialogOpen, setSubmissionDialogOpen] = useState(false);
-
-  // Load claim data
-  useEffect(() => {
-    if (claimId) {
-      loadClaim();
-    }
-  }, [claimId]);
-
-  const loadClaim = async () => {
-    if (!claimId) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      const claimData = await claimService.getClaim(claimId);
-      
-      if (!claimData) {
-        setError('errors.claimNotFound');
-        return;
-      }
-
-      // Check if user has permission to view this claim
-      const canView = await claimService.canUserPerformAction(claimId, 'view');
-      if (!canView) {
-        setError('errors.insufficientPermissions');
-        return;
-      }
-
-      // Check if claim belongs to current team (if team is selected)
-      if (currentTeam && claimData.team_id !== currentTeam.id) {
-        setError('errors.differentTeam');
-        return;
-      }
-
-      setClaim(claimData);
-      await loadAuditTrail();
-      await loadAttachedReceipts(claimData);
-    } catch (error: any) {
-      console.error('Error loading claim:', error);
-      setError(error.message || 'errors.loadFailed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadAuditTrail = async () => {
-    if (!claimId) return;
-
-    try {
-      const trail = await claimService.getClaimAuditTrail(claimId);
-      setAuditTrail(trail);
-    } catch (error) {
-      console.error('Error loading audit trail:', error);
-    }
-  };
-
-  const loadAttachedReceipts = async (loadedClaim: Claim) => {
-    setAttachedReceipts([]);
-    const receiptIds = loadedClaim.attachments.map(getReceiptIdFromAttachment)
-      .filter((id): id is string => id !== null);
-    if (!receiptIds.length) return;
-
-    try {
-      setReceiptsLoading(true);
-      const receipts = await fetchReceiptsByIds(receiptIds, { currentTeam: { id: loadedClaim.team_id } });
-      setAttachedReceipts(receipts);
-    } catch (error) {
-      console.error('Error loading attached receipts:', error);
-    } finally {
-      setReceiptsLoading(false);
-    }
-  };
 
   const formatCurrency = (amount: number, currency: string) =>
     formatCurrencySafe(amount, currency);
@@ -163,7 +116,8 @@ export default function ClaimDetailsPage() {
   };
 
   const handleDialogSuccess = () => {
-    loadClaim(); // Reload claim data after any changes
+    void refetch();
+    void refreshHistory();
   };
 
   const handleBack = () => {
@@ -391,16 +345,18 @@ export default function ClaimDetailsPage() {
           </Card>
 
           {/* Attached Receipts */}
-          {attachedReceipts.length > 0 && (
+          {receiptIds.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ReceiptIcon className="h-5 w-5" />
-                  {t('details.receipts.title')} ({attachedReceipts.length})
+                  {t('details.receipts.title')} ({receiptIds.length})
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {receiptsLoading ? (
+                {receiptsFailed || (!receiptsLoading && !attachedReceipts.length) ? (
+                  <p role="alert">{t('errors.loadReceiptsFailed')}</p>
+                ) : receiptsLoading ? (
                   <div className="text-center py-4">
                     <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
                     <p className="text-sm text-muted-foreground">{t('create.loading.receipts')}</p>
@@ -420,7 +376,9 @@ export default function ClaimDetailsPage() {
               <CardTitle className="text-lg">{t('details.history.title')}</CardTitle>
             </CardHeader>
             <CardContent>
-              {auditTrail.length === 0 ? (
+              {historyFailed ? (
+                <p role="alert">{t('errors.loadHistoryFailed')}</p>
+              ) : auditTrail.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4">
                   {t('details.history.empty')}
                 </p>

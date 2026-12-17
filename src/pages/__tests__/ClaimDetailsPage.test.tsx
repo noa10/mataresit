@@ -1,8 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fetchReceiptsByIds } from '@/services/receiptService';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import ClaimDetailsPage from '@/pages/ClaimDetailsPage';
 
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user' } }) }));
 vi.mock('@/contexts/TeamContext', () => ({
   useTeam: () => ({ currentTeam: { id: 'team' }, hasPermission: () => false }),
 }));
@@ -21,23 +24,36 @@ vi.mock('@/services/claimService', () => ({
   },
 }));
 vi.mock('@/services/receiptService', () => ({
-  fetchReceiptsByIds: async () => [
+  fetchReceiptsByIds: vi.fn(async () => [
     { id: 'r1', merchant: 'Test cafe', date: '2026-12-01', total: 12, currency: 'MYR', status: 'reviewed' },
-  ],
+  ]),
 }));
 vi.mock('@/components/claims/ClaimApprovalDialog', () => ({ ClaimApprovalDialog: () => null }));
 vi.mock('@/components/claims/ClaimRejectionDialog', () => ({ ClaimRejectionDialog: () => null }));
 vi.mock('@/components/claims/EditClaimDialog', () => ({ EditClaimDialog: () => null }));
 vi.mock('@/components/claims/ClaimSubmissionDialog', () => ({ ClaimSubmissionDialog: () => null }));
 
-it('renders the claimant and linked receipt on a direct claim URL', async () => {
+function renderClaim() {
   render(
-    <MemoryRouter initialEntries={['/claims/claim']}>
-      <Routes>
-        <Route path="/claims/:claimId" element={<ClaimDetailsPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/claims/claim']}>
+        <Routes>
+          <Route path="/claims/:claimId" element={<ClaimDetailsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
+}
+
+it('renders the claimant and linked receipt on a direct claim URL', async () => {
+  renderClaim();
   expect(await screen.findByText('Test cafe')).toBeInTheDocument();
+  expect(screen.getByText('Nur Ali')).toBeInTheDocument();
+});
+
+it('reports failed receipt reads without hiding the claim', async () => {
+  vi.mocked(fetchReceiptsByIds).mockRejectedValueOnce(new Error('offline'));
+  renderClaim();
+  expect(await screen.findByRole('alert')).toHaveTextContent('errors.loadReceiptsFailed');
   expect(screen.getByText('Nur Ali')).toBeInTheDocument();
 });
