@@ -511,7 +511,19 @@
       "revokingInvite": "Revoking…",
       "inviteRevoked": "Invitation revoked",
       "inviteRevokedDescription": "The invitation to {{email}} was revoked.",
-      "inviteRevokeFailed": "Could not revoke invitation"
+      "inviteRevokeFailed": "Could not revoke invitation",
+      "alerts": {
+        "title": "Team alerts",
+        "show": "Show alerts",
+        "hide": "Hide alerts",
+        "loading": "Loading alerts…",
+        "emptyTitle": "No team alerts",
+        "emptyLede": "Alerts raised for this team will appear here.",
+        "loadError": "Could not load team alerts. Please try again.",
+        "retry": "Try again",
+        "acknowledgedBy": "Acknowledged by",
+        "resolvedBy": "Resolved by"
+      }
     },
     "leaderboard": {
       "eyebrow": "Rewards — Leaderboard",

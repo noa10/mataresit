@@ -240,9 +240,9 @@ describe('Database Integration Tests', () => {
       expect(result).toEqual(mockAlerts);
       expect(supabase.from).toHaveBeenCalledWith('alerts');
       
-      // Verify that the query includes proper joins for related data
+      // Verify that the query includes related data without joining profiles.full_name
       expect(mockSupabaseChain.select).toHaveBeenCalledWith(expect.stringContaining('alert_rule:alert_rules'));
-      expect(mockSupabaseChain.select).toHaveBeenCalledWith(expect.stringContaining('acknowledged_by_user:profiles'));
+      expect(mockSupabaseChain.select.mock.calls[0][0]).not.toMatch(/profiles|full_name/);
     });
 
     it('should handle large result sets efficiently', async () => {

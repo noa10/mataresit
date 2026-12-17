@@ -68,7 +68,8 @@ export class TestDataGenerator {
     return {
       id: `${TEST_CONFIG.testData.userPrefix}${id}`,
       email: `test-user-${id}@example.com`,
-      full_name: `Test User ${id}`,
+      first_name: 'Test',
+      last_name: `User ${id}`,
       ...overrides
     };
   }

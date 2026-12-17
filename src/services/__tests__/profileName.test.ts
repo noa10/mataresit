@@ -29,6 +29,10 @@ describe('deriveDisplayName', () => {
       .toBe('Aisyah');
     expect(deriveDisplayName({ first_name: null, last_name: 'Rahman', email: 'a@example.com' }))
       .toBe('Rahman');
+    expect(deriveDisplayName({ first_name: 'Aisyah', email: 'a@example.com' }))
+      .toBe('Aisyah');
+    expect(deriveDisplayName({ last_name: 'Rahman', email: 'a@example.com' }))
+      .toBe('Rahman');
   });
 
   it('falls back to email for missing, empty, or whitespace-only names', () => {
@@ -38,6 +42,10 @@ describe('deriveDisplayName', () => {
       .toBe('fallback@example.com');
     expect(deriveDisplayName({ first_name: '   ', last_name: '  ', email: 'fallback@example.com' }))
       .toBe('fallback@example.com');
+    expect(deriveDisplayName({ first_name: '   ', last_name: 'Rahman', email: 'fallback@example.com' }))
+      .toBe('Rahman');
+    expect(deriveDisplayName({ first_name: 'Aisyah', last_name: '   ', email: 'fallback@example.com' }))
+      .toBe('Aisyah');
     expect(deriveDisplayName({ email: 'fallback@example.com' }))
       .toBe('fallback@example.com');
   });
@@ -49,6 +57,7 @@ describe('deriveDisplayName', () => {
 
   it('matches edge cases for empty email and missing profiles', () => {
     expect(deriveDisplayName({ first_name: '   ', last_name: '', email: '' })).toBe('');
+    expect(deriveDisplayName({ first_name: '   ', last_name: '  ', email: null })).toBeNull();
     expect(deriveDisplayName({ email: '' })).toBe('');
     expect(deriveDisplayName(null)).toBeNull();
     expect(deriveDisplayName(undefined)).toBeNull();

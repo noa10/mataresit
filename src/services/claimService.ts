@@ -1,4 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
+import { deriveDisplayName } from '@/services/profileName';
+import { parseAttachmentContainer } from '@/services/receiptClaimService';
 import {
   Claim,
   ClaimAuditTrail,
@@ -17,6 +19,11 @@ export class ClaimService {
   // =============================================
 
   async createClaim(request: CreateClaimRequest): Promise<string> {
+    const attachments = parseAttachmentContainer(request.attachments);
+    if (attachments === null) {
+      throw new Error('Invalid claim attachments');
+    }
+
     const { data, error } = await supabase.rpc('create_claim', {
       _team_id: request.team_id,
       _title: request.title,
@@ -25,7 +32,7 @@ export class ClaimService {
       _currency: request.currency || 'MYR',
       _category: request.category || null,
       _priority: request.priority || 'medium',
-      _attachments: JSON.stringify(request.attachments || []),
+      _attachments: attachments,
     });
 
     if (error) {
@@ -52,7 +59,7 @@ export class ClaimService {
       throw new Error(error.message);
     }
 
-    return data || [];
+    return (data ?? []).map(claim => ({ ...claim, team_id: teamId }));
   }
 
   async getClaim(claimId: string): Promise<Claim | null> {
@@ -100,16 +107,13 @@ export class ClaimService {
 
     const claim: Claim = {
       ...data,
-      claimant_name: claimant?.first_name
-        ? `${claimant.first_name} ${claimant.last_name || ''}`.trim()
-        : claimant?.email || 'Unknown User',
+      attachments: (parseAttachmentContainer(data.attachments) ?? []).map(
+        entry => typeof entry === 'string' ? entry : JSON.stringify(entry)
+      ),
+      claimant_name: deriveDisplayName(claimant) || 'Unknown User',
       claimant_email: claimant?.email,
-      reviewer_name: reviewer?.first_name
-        ? `${reviewer.first_name} ${reviewer.last_name || ''}`.trim()
-        : reviewer?.email,
-      approver_name: approver?.first_name
-        ? `${approver.first_name} ${approver.last_name || ''}`.trim()
-        : approver?.email,
+      reviewer_name: deriveDisplayName(reviewer) ?? undefined,
+      approver_name: deriveDisplayName(approver) ?? undefined,
     };
 
     return claim;
@@ -126,7 +130,13 @@ export class ClaimService {
     if (request.currency !== undefined) updateData.currency = request.currency;
     if (request.category !== undefined) updateData.category = request.category;
     if (request.priority !== undefined) updateData.priority = request.priority;
-    if (request.attachments !== undefined) updateData.attachments = request.attachments;
+    if (request.attachments !== undefined) {
+      const attachments = parseAttachmentContainer(request.attachments);
+      if (attachments === null) {
+        throw new Error('Invalid claim attachments');
+      }
+      updateData.attachments = attachments;
+    }
 
     const { error } = await supabase
       .from('claims')
@@ -237,9 +247,7 @@ export class ClaimService {
       // Combine audit trail data with user information
       return auditData.map(item => {
         const user = userMap.get(item.user_id);
-        const userName = user?.first_name
-          ? `${user.first_name} ${user.last_name || ''}`.trim()
-          : user?.email || 'Unknown User';
+        const userName = deriveDisplayName(user) || 'Unknown User';
 
         return {
           ...item,

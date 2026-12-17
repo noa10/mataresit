@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,20 +13,18 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { useToast } from '@/hooks/use-toast';
 import { useTeam } from '@/contexts/TeamContext';
 import { claimService } from '@/services/claimService';
 import {
   Claim,
-  ClaimAuditTrail,
   CLAIM_STATUS_COLORS,
   CLAIM_PRIORITY_COLORS,
 } from '@/types/claims';
 import { cn } from '@/lib/utils';
 import { formatCurrencySafe } from '@/utils/currency';
 import { useClaimsTranslation } from '@/contexts/LanguageContext';
-import { Receipt } from '@/types/receipt';
-import { fetchReceipts } from '@/services/receiptService';
+import { getReceiptIdFromAttachment } from '@/services/receiptClaimService';
+import { fetchReceiptsByIds } from '@/services/receiptService';
 import { ReceiptPreview } from './ReceiptPreview';
 import {
   Calendar,
@@ -52,7 +52,7 @@ interface ClaimDetailsDialogProps {
 }
 
 export function ClaimDetailsDialog({
-  claim,
+  claim: selectedClaim,
   open,
   onOpenChange,
   onEdit,
@@ -61,12 +61,33 @@ export function ClaimDetailsDialog({
   onReject,
   onRefresh,
 }: ClaimDetailsDialogProps) {
-  const [auditTrail, setAuditTrail] = useState<ClaimAuditTrail[]>([]);
-  const [attachedReceipts, setAttachedReceipts] = useState<Receipt[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [receiptsLoading, setReceiptsLoading] = useState(false);
-  const { hasPermission } = useTeam();
-  const { toast } = useToast();
+  const { hasPermission, currentTeam } = useTeam();
+  const { user } = useAuth();
+  const summary = selectedClaim?.team_id === currentTeam?.id ? selectedClaim : null;
+  // The team list RPC omits attachments and reviewer names.
+  const enabled = Boolean(open && summary && user && currentTeam);
+  const key = ['claim-details', currentTeam?.id, user?.id, summary?.id];
+  const { data: details } = useQuery({
+    queryKey: key,
+    queryFn: () => claimService.getClaim(summary!.id),
+    enabled,
+    gcTime: 0,
+  });
+  const claim = details && details.team_id === currentTeam?.id ? details : summary;
+  const receiptIds = (claim?.attachments ?? []).map(getReceiptIdFromAttachment)
+    .filter((id): id is string => id !== null);
+  const { data: attachedReceipts = [], isLoading: receiptsLoading } = useQuery({
+    queryKey: [...key, 'receipts', receiptIds],
+    queryFn: () => fetchReceiptsByIds(receiptIds, { currentTeam }),
+    enabled: enabled && receiptIds.length > 0,
+    gcTime: 0,
+  });
+  const { data: auditTrail = [], isLoading: loading, isError: auditFailed } = useQuery({
+    queryKey: [...key, 'history'],
+    queryFn: () => claimService.getClaimAuditTrail(summary!.id),
+    enabled,
+    gcTime: 0,
+  });
   const { t, language } = useClaimsTranslation();
   const dateLocale = language === 'ms' ? 'ms-MY' : 'en-MY';
 
@@ -85,81 +106,6 @@ export function ClaimDetailsDialog({
       'Claim rejected': t('details.history.comments.rejected'),
     };
     return known[comment] ?? comment;
-  };
-
-  // Load audit trail and receipts when claim changes
-  useEffect(() => {
-    if (claim && open) {
-      loadAuditTrail();
-      loadAttachedReceipts();
-    }
-  }, [claim, open]);
-
-  const loadAuditTrail = async () => {
-    if (!claim) return;
-
-    try {
-      setLoading(true);
-      const trail = await claimService.getClaimAuditTrail(claim.id);
-      setAuditTrail(trail);
-    } catch (error) {
-      console.error('Error loading audit trail:', error);
-      setAuditTrail([]); // Set empty array to prevent showing loading state
-      toast({
-        title: t('errors.title'),
-        description: error instanceof Error ? error.message : t('errors.loadHistoryFailed'),
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadAttachedReceipts = async () => {
-    if (!claim || !claim.attachments || claim.attachments.length === 0) {
-      setAttachedReceipts([]);
-      return;
-    }
-
-    try {
-      setReceiptsLoading(true);
-
-      // Parse attachments to find receipt IDs
-      const receiptIds: string[] = [];
-
-      for (const attachment of claim.attachments) {
-        try {
-          const parsed = JSON.parse(attachment);
-          if (parsed.type === 'receipt' && parsed.receiptId) {
-            receiptIds.push(parsed.receiptId);
-          }
-        } catch (e) {
-          // Handle legacy string attachments or other formats
-          console.log('Could not parse attachment:', attachment);
-        }
-      }
-
-      if (receiptIds.length > 0) {
-        // Fetch all receipts and filter by IDs
-        const allReceipts = await fetchReceipts();
-        const filteredReceipts = allReceipts.filter(receipt =>
-          receiptIds.includes(receipt.id)
-        );
-        setAttachedReceipts(filteredReceipts);
-      } else {
-        setAttachedReceipts([]);
-      }
-    } catch (error) {
-      console.error('Error loading attached receipts:', error);
-      toast({
-        title: t('errors.title'),
-        description: t('errors.loadReceiptsFailed'),
-        variant: 'destructive',
-      });
-      setAttachedReceipts([]);
-    } finally {
-      setReceiptsLoading(false);
-    }
   };
 
   const formatCurrency = (amount: number, currency: string) =>
@@ -373,7 +319,9 @@ export function ClaimDetailsDialog({
               <CardTitle className="text-lg">{t('details.history.title')}</CardTitle>
             </CardHeader>
             <CardContent>
-              {loading ? (
+              {auditFailed ? (
+                <p role="alert">{t('errors.loadHistoryFailed')}</p>
+              ) : loading ? (
                 <div className="flex items-center justify-center p-4">
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
                   <span className="ml-2 text-sm text-muted-foreground">{t('details.history.loading')}</span>

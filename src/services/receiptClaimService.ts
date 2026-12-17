@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { loadProfiles } from '@/services/profileName';
+import type { Json } from '@/integrations/supabase/types';
 import { Claim } from '@/types/claims';
 import { Receipt } from '@/types/receipt';
 
@@ -9,6 +10,81 @@ export interface ReceiptClaimUsage {
   claimId?: string;
   claimTitle?: string;
   claimStatus?: string;
+}
+
+type AttachmentRecord = Record<string, unknown>;
+
+function isAttachmentRecord(value: unknown): value is AttachmentRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Normalize the claim attachments JSONB value into an array of raw entries.
+ * Live rows can store a JSON string containing the array (double-encoded
+ * JSONB), native arrays of serialized strings or objects, or null. Returns
+ * null for values that are not a recognizable container so mutations can
+ * avoid destructive writes.
+ */
+export function parseAttachmentContainer(value: Json | undefined): Json[] | null {
+  if (value === null || value === undefined) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  let parsed: unknown = value;
+  for (let depth = 0; depth < 3 && typeof parsed === 'string'; depth += 1) {
+    const trimmed = parsed.trim();
+    if (!trimmed) {
+      return null;
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+
+  return Array.isArray(parsed) ? parsed : null;
+}
+
+function parseAttachmentRecord(attachment: unknown): AttachmentRecord | null {
+  if (isAttachmentRecord(attachment)) {
+    return attachment;
+  }
+
+  if (typeof attachment !== 'string') {
+    return null;
+  }
+
+  const trimmed = attachment.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return isAttachmentRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getReceiptIdFromAttachment(attachment: unknown): string | null {
+  const parsed = parseAttachmentRecord(attachment);
+  if (!parsed || parsed.type !== 'receipt') {
+    return null;
+  }
+
+  return typeof parsed.receiptId === 'string' && parsed.receiptId.length > 0
+    ? parsed.receiptId
+    : null;
 }
 
 /**
@@ -36,7 +112,7 @@ export async function checkReceiptClaimUsage(receiptIds: string[]): Promise<Rece
 
     // Create a map to track receipt usage
     const usageMap = new Map<string, ReceiptClaimUsage>();
-    
+
     // Initialize all receipts as unused
     receiptIds.forEach(id => {
       usageMap.set(id, {
@@ -47,26 +123,19 @@ export async function checkReceiptClaimUsage(receiptIds: string[]): Promise<Rece
 
     // Check each claim's attachments for receipt references
     claims?.forEach(claim => {
-      if (!claim.attachments || claim.attachments.length === 0) return;
+      const attachments = parseAttachmentContainer(claim.attachments);
+      if (!attachments || attachments.length === 0) return;
 
-      claim.attachments.forEach((attachment: string) => {
-        try {
-          const parsed = JSON.parse(attachment);
-          if (parsed.type === 'receipt' && parsed.receiptId) {
-            const receiptId = parsed.receiptId;
-            if (usageMap.has(receiptId)) {
-              usageMap.set(receiptId, {
-                receiptId,
-                isUsedInClaim: true,
-                claimId: claim.id,
-                claimTitle: claim.title,
-                claimStatus: claim.status,
-              });
-            }
-          }
-        } catch (e) {
-          // Handle legacy string attachments or other formats
-          console.log('Could not parse attachment for usage check:', attachment);
+      attachments.forEach(attachment => {
+        const receiptId = getReceiptIdFromAttachment(attachment);
+        if (receiptId && usageMap.has(receiptId)) {
+          usageMap.set(receiptId, {
+            receiptId,
+            isUsedInClaim: true,
+            claimId: claim.id,
+            claimTitle: claim.title,
+            claimStatus: claim.status,
+          });
         }
       });
     });
@@ -103,17 +172,13 @@ export async function getUsedReceiptIds(): Promise<string[]> {
     const usedReceiptIds = new Set<string>();
 
     claims?.forEach(claim => {
-      if (!claim.attachments || claim.attachments.length === 0) return;
+      const attachments = parseAttachmentContainer(claim.attachments);
+      if (!attachments || attachments.length === 0) return;
 
-      claim.attachments.forEach((attachment: string) => {
-        try {
-          const parsed = JSON.parse(attachment);
-          if (parsed.type === 'receipt' && parsed.receiptId) {
-            usedReceiptIds.add(parsed.receiptId);
-          }
-        } catch (e) {
-          // Handle legacy string attachments
-          console.log('Could not parse attachment for used receipt check:', attachment);
+      attachments.forEach(attachment => {
+        const receiptId = getReceiptIdFromAttachment(attachment);
+        if (receiptId) {
+          usedReceiptIds.add(receiptId);
         }
       });
     });
@@ -143,16 +208,12 @@ export async function getClaimsForReceipt(receiptId: string): Promise<Claim[]> {
     const matchingClaims: Claim[] = [];
 
     claims?.forEach(claim => {
-      if (!claim.attachments || claim.attachments.length === 0) return;
+      const attachments = parseAttachmentContainer(claim.attachments);
+      if (!attachments || attachments.length === 0) return;
 
-      const hasReceipt = claim.attachments.some((attachment: string) => {
-        try {
-          const parsed = JSON.parse(attachment);
-          return parsed.type === 'receipt' && parsed.receiptId === receiptId;
-        } catch (e) {
-          return false;
-        }
-      });
+      const hasReceipt = attachments.some(
+        attachment => getReceiptIdFromAttachment(attachment) === receiptId
+      );
 
       if (hasReceipt) {
         matchingClaims.push(claim as Claim);
@@ -191,20 +252,23 @@ export async function removeReceiptFromClaim(claimId: string, receiptId: string)
       return false;
     }
 
-    if (!claim.attachments || claim.attachments.length === 0) {
+    const attachments = parseAttachmentContainer(claim.attachments);
+    if (attachments === null) {
+      return false;
+    }
+
+    if (attachments.length === 0) {
       return true; // Nothing to remove
     }
 
-    // Filter out the receipt attachment
-    const updatedAttachments = claim.attachments.filter((attachment: string) => {
-      try {
-        const parsed = JSON.parse(attachment);
-        return !(parsed.type === 'receipt' && parsed.receiptId === receiptId);
-      } catch (e) {
-        // Keep non-receipt attachments
-        return true;
-      }
-    });
+    // Filter out the receipt attachment while preserving unrelated entries
+    const updatedAttachments = attachments.filter(
+      attachment => getReceiptIdFromAttachment(attachment) !== receiptId
+    );
+
+    if (updatedAttachments.length === attachments.length) {
+      return true; // Receipt not present, nothing to write
+    }
 
     // Update the claim with the filtered attachments
     const { error: updateError } = await supabase
@@ -241,6 +305,11 @@ export async function addReceiptToClaim(claimId: string, receipt: Receipt): Prom
       return false;
     }
 
+    const attachments = parseAttachmentContainer(claim.attachments);
+    if (attachments === null) {
+      return false;
+    }
+
     // Create the receipt attachment object
     const receiptAttachment = {
       type: 'receipt',
@@ -254,9 +323,8 @@ export async function addReceiptToClaim(claimId: string, receipt: Receipt): Prom
       }
     };
 
-    // Add to existing attachments
-    const currentAttachments = claim.attachments || [];
-    const updatedAttachments = [...currentAttachments, JSON.stringify(receiptAttachment)];
+    // Add to existing attachments, preserving all existing entries as-is
+    const updatedAttachments = [...attachments, JSON.stringify(receiptAttachment)];
 
     // Update the claim
     const { error: updateError } = await supabase

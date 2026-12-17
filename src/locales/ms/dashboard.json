@@ -511,7 +511,19 @@
       "revokingInvite": "Membatalkan…",
       "inviteRevoked": "Jemputan dibatalkan",
       "inviteRevokedDescription": "Jemputan kepada {{email}} telah dibatalkan.",
-      "inviteRevokeFailed": "Tidak dapat membatalkan jemputan"
+      "inviteRevokeFailed": "Tidak dapat membatalkan jemputan",
+      "alerts": {
+        "title": "Amaran pasukan",
+        "show": "Tunjuk amaran",
+        "hide": "Sembunyi amaran",
+        "loading": "Memuatkan amaran…",
+        "emptyTitle": "Tiada amaran pasukan",
+        "emptyLede": "Amaran yang dicetuskan untuk pasukan ini akan muncul di sini.",
+        "loadError": "Tidak dapat memuatkan amaran pasukan. Sila cuba lagi.",
+        "retry": "Cuba lagi",
+        "acknowledgedBy": "Diakui oleh",
+        "resolvedBy": "Diselesaikan oleh"
+      }
     },
     "leaderboard": {
       "eyebrow": "Ganjaran — Papan pendahulu",
