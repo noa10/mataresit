@@ -40,7 +40,7 @@ const makeAlert = (overrides: Partial<Alert> = {}): Alert => ({
 const getAlerts = vi.mocked(alertingService.getAlerts);
 
 function renderAlerts(teamId: string | null = "team-1", userId: string | null = "user-1") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } });
   return render(
     <QueryClientProvider client={client}>
       <TeamAlerts teamId={teamId} userId={userId} />
@@ -74,6 +74,17 @@ describe("TeamAlerts", () => {
     const timestamp = document.querySelector("time");
     expect(timestamp).toHaveAttribute("datetime", "2026-02-03T04:05:06.000Z");
     expect(timestamp).not.toBeEmptyDOMElement();
+  });
+
+  it("refreshes a previously empty list on reopen within the app cache window", async () => {
+    getAlerts.mockResolvedValueOnce([]).mockResolvedValueOnce([makeAlert()]);
+    renderAlerts();
+    fireEvent.click(screen.getByRole("button", { name: "workspace.teams.alerts.show" }));
+    await screen.findByText("workspace.teams.alerts.emptyTitle");
+    fireEvent.click(screen.getByRole("button", { name: "workspace.teams.alerts.hide" }));
+    fireEvent.click(screen.getByRole("button", { name: "workspace.teams.alerts.show" }));
+    expect(await screen.findByText("Nur Ali")).toBeInTheDocument();
+    expect(getAlerts).toHaveBeenCalledTimes(2);
   });
 
   it("shows a distinct loading state while the request is pending", async () => {
@@ -120,7 +131,7 @@ describe("TeamAlerts", () => {
       .mockResolvedValueOnce([
         makeAlert({ id: "alert-2", title: "Second team alert", team_id: "team-2" }),
       ]);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } });
     const view = render(
       <QueryClientProvider client={client}>
         <TeamAlerts teamId="team-1" userId="user-1" />

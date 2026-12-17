@@ -34,6 +34,7 @@ function TeamAlertList({ teamId, userId, className }: { teamId: string; userId: 
     queryKey: ["workspace", "team-alerts", teamId, userId],
     queryFn: () => alertingService.getAlerts({ team_id: teamId }),
     enabled: isOpen,
+    staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
