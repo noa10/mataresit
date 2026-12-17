@@ -33,6 +33,7 @@ import {
 import { EmptyState } from "@/components/ledger/EmptyState";
 import { Panel } from "@/components/ledger/Panel";
 import { StatusChip } from "@/components/ledger/StatusChip";
+import { TeamAlerts } from "@/components/team/TeamAlerts";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDashboardTranslation, useLanguage } from "@/contexts/LanguageContext";
 import { useTeam } from "@/contexts/TeamContext";
@@ -586,42 +587,46 @@ export default function TeamManagement() {
             )}
           </Panel>
 
-          <Panel
-            title={t("workspace.teams.activity")}
-            action={
-              <span className="font-data text-[0.625rem] text-ledger-muted">
-                {t("workspace.teams.activityMeta")}
-              </span>
-            }
-          >
-            {activityItems.length === 0 ? (
-              <div className="py-6 text-center">
-                <Clock3 className="mx-auto h-6 w-6 text-ledger-muted" aria-hidden="true" />
-                <p className="mt-3 text-sm font-medium text-ledger-ink">
-                  {t("workspace.teams.noActivity")}
-                </p>
-                <p className="mt-1 text-xs text-ledger-muted">
-                  {t("workspace.teams.noActivityLede")}
-                </p>
-              </div>
-            ) : (
-              <ol className="grid gap-3.5">
-                {activityItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-3.5"
-                  >
-                    <span className="font-data text-[0.625rem] text-ledger-muted">
-                      {activityTime(item.at)}
-                    </span>
-                    <span className="text-sm leading-relaxed text-ledger-ink-2">
-                      <b className="font-semibold text-ledger-ink">{item.name}</b> {item.text}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Panel>
+          <div className="grid content-start gap-3">
+            <Panel
+              title={t("workspace.teams.activity")}
+              action={
+                <span className="font-data text-[0.625rem] text-ledger-muted">
+                  {t("workspace.teams.activityMeta")}
+                </span>
+              }
+            >
+              {activityItems.length === 0 ? (
+                <div className="py-6 text-center">
+                  <Clock3 className="mx-auto h-6 w-6 text-ledger-muted" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-medium text-ledger-ink">
+                    {t("workspace.teams.noActivity")}
+                  </p>
+                  <p className="mt-1 text-xs text-ledger-muted">
+                    {t("workspace.teams.noActivityLede")}
+                  </p>
+                </div>
+              ) : (
+                <ol className="grid gap-3.5">
+                  {activityItems.map((item) => (
+                    <li
+                      key={item.id}
+                      className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-3.5"
+                    >
+                      <span className="font-data text-[0.625rem] text-ledger-muted">
+                        {activityTime(item.at)}
+                      </span>
+                      <span className="text-sm leading-relaxed text-ledger-ink-2">
+                        <b className="font-semibold text-ledger-ink">{item.name}</b> {item.text}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Panel>
+
+            <TeamAlerts teamId={currentTeam.id} userId={user?.id ?? null} />
+          </div>
         </div>
       )}
 

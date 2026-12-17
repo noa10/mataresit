@@ -20,7 +20,8 @@ async function globalSetup(config: FullConfig) {
   
   const testUser = await TestEnvironment.createUser({
     email: 'e2e-test@example.com',
-    full_name: 'E2E Test User'
+    first_name: 'E2E Test',
+    last_name: 'User'
   });
   
   // Store test data for use in tests

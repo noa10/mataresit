@@ -14,7 +14,8 @@ import {
 } from '@/types/claims';
 import { cn } from '@/lib/utils';
 import { Receipt } from '@/types/receipt';
-import { fetchReceipts } from '@/services/receiptService';
+import { getReceiptIdFromAttachment } from '@/services/receiptClaimService';
+import { fetchReceiptsByIds } from '@/services/receiptService';
 import { ReceiptPreview } from '@/components/claims/ReceiptPreview';
 import { formatCurrencySafe } from '@/utils/currency';
 import { useClaimsTranslation } from '@/contexts/LanguageContext';
@@ -111,7 +112,7 @@ export default function ClaimDetailsPage() {
 
       setClaim(claimData);
       await loadAuditTrail();
-      await loadAttachedReceipts();
+      await loadAttachedReceipts(claimData);
     } catch (error: any) {
       console.error('Error loading claim:', error);
       setError(error.message || 'errors.loadFailed');
@@ -131,34 +132,16 @@ export default function ClaimDetailsPage() {
     }
   };
 
-  const loadAttachedReceipts = async () => {
-    if (!claim?.attachments || claim.attachments.length === 0) {
-      setAttachedReceipts([]);
-      return;
-    }
+  const loadAttachedReceipts = async (loadedClaim: Claim) => {
+    setAttachedReceipts([]);
+    const receiptIds = loadedClaim.attachments.map(getReceiptIdFromAttachment)
+      .filter((id): id is string => id !== null);
+    if (!receiptIds.length) return;
 
     try {
       setReceiptsLoading(true);
-      const receiptIds: string[] = [];
-      
-      claim.attachments.forEach(attachment => {
-        try {
-          const parsed = typeof attachment === 'string' ? JSON.parse(attachment) : attachment;
-          if (parsed.type === 'receipt' && parsed.receiptId) {
-            receiptIds.push(parsed.receiptId);
-          }
-        } catch (e) {
-          console.warn('Failed to parse attachment:', attachment);
-        }
-      });
-
-      if (receiptIds.length > 0) {
-        const receipts = await fetchReceipts();
-        const filteredReceipts = receipts.filter(receipt => 
-          receiptIds.includes(receipt.id)
-        );
-        setAttachedReceipts(filteredReceipts);
-      }
+      const receipts = await fetchReceiptsByIds(receiptIds, { currentTeam: { id: loadedClaim.team_id } });
+      setAttachedReceipts(receipts);
     } catch (error) {
       console.error('Error loading attached receipts:', error);
     } finally {
