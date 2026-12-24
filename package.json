@@ -215,6 +215,6 @@
     "flatted": ">=3.4.2",
     "serialize-javascript": ">=7.1.4",
     "source-map-js": ">=1.2.2",
-    "postcss-selector-parser": ">=7.1.6"
+    "postcss-selector-parser": ">=7.2.1"
   }
 }
