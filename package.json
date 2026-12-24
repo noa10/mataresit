@@ -108,7 +108,7 @@
     "@radix-ui/react-toggle": "^1.2.5",
     "@radix-ui/react-toggle-group": "^1.2.6",
     "@radix-ui/react-tooltip": "^1.5.1",
-    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/react-stripe-js": "^8.0.1",
     "@stripe/stripe-js": "^10.5.1",
     "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/postcss": "^4.3.5",
